@@ -47,9 +47,14 @@ def test_log_meal_tool_with_macros(db, profile_doc):
 
 
 def test_meal_quick_includes_macros(client, db, profile_doc):
+    # Relative date: /meal_quick only looks at the last 90 days, so a fixed
+    # date silently aged out of the window and broke this test.
+    from datetime import timedelta
+    from agent_core import today
+    recent = (today() - timedelta(days=3)).isoformat()
     db["profile"].docs["user"] = dict(profile_doc)
     for _ in range(2):
-        db["meals"].rows.append({"_id": f"m{_}", "date": "2026-08-15",
+        db["meals"].rows.append({"_id": f"m{_}", "date": recent,
                                  "description": "Dal roti", "calories": 400,
                                  "protein_g": 15, "carbs_g": 55, "fat_g": 9})
     q = client.get("/meal_quick").get_json()
