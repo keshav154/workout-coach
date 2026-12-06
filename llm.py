@@ -261,3 +261,20 @@ def vision(image_bytes: bytes, prompt: str, mime: str = "image/jpeg", temperatur
         temperature=temperature,
     )
     return _clean(resp.choices[0].message.content)
+
+
+def vision_frames(data_urls: list[str], prompt: str, think: bool = True,
+                  temperature: float = 0.3) -> str:
+    """Ask the vision model about a SEQUENCE of images (e.g. frames sampled
+    from a workout video). `data_urls` are 'data:image/jpeg;base64,...'."""
+    if _BRAIN_IS_VL or _groq_client is None:
+        client, models = _client, None
+    else:
+        client, models = _groq_client, [VISION_MODEL]
+    content = [{"type": "text", "text": prompt}]
+    for i, u in enumerate(data_urls):
+        content.append({"type": "text", "text": f"Frame {i + 1}:"})
+        content.append({"type": "image_url", "image_url": {"url": u}})
+    resp = _create(client=client, models=models, think=think,
+                   messages=[{"role": "user", "content": content}], temperature=temperature)
+    return _clean(resp.choices[0].message.content)

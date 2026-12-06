@@ -4081,7 +4081,7 @@
         { timeoutMs: 30000, retries: 1 })).json();
     } catch { r = { error: 'Network error — try again.' }; }
     const yt = `<a class="demo-yt" href="${ytSearchUrl(name)}" target="_blank" rel="noopener">▶ Watch form videos on YouTube</a>`;
-    if (r.error) { box.innerHTML = demoHead(name, esc(r.error)) + yt; return; }
+    if (r.error) { box.innerHTML = demoHead(name, esc(r.error)) + yt + formCheckHTML(i); return; }
     if (pick) { const m = demoMap(); m[name] = pick; localStorage.setItem('wc_demo_map', JSON.stringify(m)); }
     const muscles = [...(r.primary || []), ...(r.secondary || []).map(x => x + ' (secondary)')].join(' · ');
     window._demoOthers = r.others || [];
@@ -4092,7 +4092,7 @@
     box.innerHTML = demoHead(r.name, esc(muscles) + (r.equipment ? ' · ' + esc(r.equipment) : '')) +
       (imgs.length ? `<img class="demo-img" id="demo-img" src="${esc(imgs[0])}" alt="${esc(r.name)} demo">` : '') +
       `<ol class="demo-steps">${(r.instructions || []).map(t => `<li>${esc(t)}</li>`).join('')}</ol>` +
-      others + yt + `<div class="demo-credit">Demo: free-exercise-db (public domain)</div>`;
+      others + yt + formCheckHTML(i) + `<div class="demo-credit">Demo: free-exercise-db (public domain)</div>`;
     if (imgs.length > 1) {
       imgs.forEach(u => { const im = new Image(); im.src = u; });   // preload both frames
       let f = 0;
@@ -4513,6 +4513,59 @@
     setTimeout(() => { if (rtEnd === null) el.textContent = 'REST'; }, 2500);
   }
 
+  // ── Video form check: sample frames on-device, send stills to the coach ──
+  function formCheckHTML(i) {
+    return `<div class="set-sec" style="border-top:1px solid var(--border);padding-top:12px">
+      <h3>🎥 Check my form</h3>
+      <div class="set-hint">Film one set from the side (whole body in frame, good light), 5–60 s. Only ~8 still frames are sent, not the video.</div>
+      <label class="wk-do-btn" style="display:block;text-align:center;box-sizing:border-box">Record or choose a video
+        <input type="file" accept="video/*" capture="environment" style="display:none" onchange="formCheck(${i}, this)"></label>
+      <div class="jr-coach" id="fc-out"></div></div>`;
+  }
+  async function videoFrames(file, n = 8, maxW = 560) {
+    const url = URL.createObjectURL(file);
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+    try {
+      await new Promise((res, rej) => { v.onloadedmetadata = res; v.onerror = () => rej(new Error('This video format isn’t supported here.')); });
+      try { await v.play(); v.pause(); } catch {}            // iOS needs a play() before seeking renders
+      if (!isFinite(v.duration)) {                            // recorded WebM: length unknown until seeked to the end
+        v.currentTime = 1e7;
+        await new Promise(r => { v.ondurationchange = () => isFinite(v.duration) && r(); setTimeout(r, 3000); });
+      }
+      const dur = v.duration;
+      if (!isFinite(dur) || dur < 1) throw new Error('Couldn’t read the video length.');
+      if (dur > 90) throw new Error('Keep it to one set — under about a minute.');
+      const scale = Math.min(1, maxW / (v.videoWidth || maxW));
+      const c = document.createElement('canvas');
+      c.width = Math.round((v.videoWidth || maxW) * scale); c.height = Math.round((v.videoHeight || maxW) * scale);
+      const ctx = c.getContext('2d'), out = [];
+      for (let k = 0; k < n; k++) {
+        v.currentTime = dur * (k + 0.5) / n;
+        await new Promise(r => { v.onseeked = r; setTimeout(r, 1500); });
+        ctx.drawImage(v, 0, 0, c.width, c.height);
+        out.push(c.toDataURL('image/jpeg', 0.7));
+      }
+      return out;
+    } finally { URL.revokeObjectURL(url); }
+  }
+  async function formCheck(i, input) {
+    const file = input.files && input.files[0];
+    input.value = '';
+    if (!file) return;
+    const out = document.getElementById('fc-out');
+    const card = document.querySelectorAll('.wk-ex')[i];
+    out.style.display = 'block'; out.textContent = 'Reading frames from your video…';
+    let frames;
+    try { frames = await videoFrames(file); }
+    catch (e) { out.textContent = (e && e.message) || 'Could not read that video.'; return; }
+    out.textContent = 'Coach is studying your set… (up to ~2 min)';
+    try {
+      const r = await (await fetchTimeout('/form_check', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ exercise: card ? card.dataset.name : '', frames }) }, 120000)).json();
+      out.textContent = r.text || r.error || 'No feedback.';
+    } catch { out.textContent = 'The coach took too long or is unreachable — try a shorter clip.'; }
+  }
   function closeDemo() {
     clearInterval(demoTimer);
     document.getElementById('demo-overlay').classList.remove('open');

@@ -1634,6 +1634,16 @@ def log_meal_route():
     return jsonify({"ok": True, "totals": today_totals()})
 
 
+# ── Video form check ─────────────────────────────────────────────────────────
+@flask_app.route("/form_check", methods=["POST"])
+@require_auth
+def form_check_route():
+    from form_check import check_form
+    d = request.json or {}
+    r = check_form(str(d.get("exercise") or ""), d.get("frames") or [], str(d.get("note") or ""))
+    return jsonify(r), (200 if "error" not in r else 400)
+
+
 # ── Barcode (packaged food) ──────────────────────────────────────────────────
 @flask_app.route("/barcode/<code>")
 @require_auth
