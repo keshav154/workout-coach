@@ -1634,6 +1634,50 @@ def log_meal_route():
     return jsonify({"ok": True, "totals": today_totals()})
 
 
+# ── Barcode (packaged food) ──────────────────────────────────────────────────
+@flask_app.route("/barcode/<code>")
+@require_auth
+def barcode_lookup(code):
+    from barcode import lookup
+    r = lookup(code)
+    return jsonify(r), (200 if "error" not in r else (404 if r.get("not_found") else 400))
+
+
+@flask_app.route("/barcode/save", methods=["POST"])
+@require_auth
+def barcode_save():
+    from barcode import save_manual
+    d = request.json or {}
+    ok, msg, doc = save_manual(str(d.get("code") or ""), d.get("name"), d.get("per100") or {},
+                               d.get("serving_g"))
+    return jsonify({"ok": ok, "message": msg, "product": doc}), (200 if ok else 400)
+
+
+@flask_app.route("/barcode/log", methods=["POST"])
+@require_auth
+def barcode_log():
+    from barcode import lookup, macros_for
+    from nutrition import log_meal, today_totals
+    from trust import record_audit
+    d = request.json or {}
+    prod = lookup(str(d.get("code") or ""))
+    if "error" in prod:
+        return jsonify({"ok": False, "error": prod["error"]}), 400
+    try:
+        grams = float(d.get("grams") or 0)
+    except (TypeError, ValueError):
+        grams = 0
+    if not 1 <= grams <= 2000:
+        return jsonify({"ok": False, "error": "Enter an amount between 1 and 2000 g."}), 400
+    m = macros_for(prod, grams)
+    label = f"{prod['name']} ({grams:g} g)"
+    entry = log_meal(label, m["calories"], m["protein_g"], carbs=m["carbs_g"], fat=m["fat_g"],
+                     note="barcode")
+    record_audit("meal", f"{label} ({m['calories']:g} kcal)", ref=entry.get("id"))
+    return jsonify({"ok": True, "message": f"Logged {label}: {m['calories']} kcal, {m['protein_g']:g}g protein.",
+                    "totals": today_totals()})
+
+
 # ── Saved recipes ────────────────────────────────────────────────────────────
 @flask_app.route("/recipes", methods=["GET"])
 @require_auth

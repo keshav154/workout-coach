@@ -1137,6 +1137,17 @@
     .rc-tot { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
     .rc-tot label { font-size: 10px; color: var(--muted); }
     .rc-tot input { width: 100%; box-sizing: border-box; background: var(--bg); border: 1px solid var(--border); color: var(--fg); padding: 7px; font-size: 13px; }
+
+    /* -- Barcode scanner -- */
+    #barcode-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(5,6,9,.78); display: none; align-items: flex-end; justify-content: center; }
+    #barcode-overlay.open { display: flex; }
+    #bc-video { width: 100%; max-height: 240px; object-fit: cover; background: #000; margin-top: 10px; display: none; border-radius: 6px; }
+    .bc-row { display: flex; gap: 8px; margin-top: 10px; }
+    .bc-row input { flex: 1; min-width: 0; background: var(--bg); border: 1px solid var(--border); color: var(--fg); padding: 10px; font-size: 15px; }
+    .bc-row button { background: var(--accent); color: var(--bg); border: none; padding: 0 14px; font-weight: 700; cursor: pointer; }
+    .bc-prod { background: var(--card2); padding: 12px; margin-top: 12px; }
+    .bc-prod b { font-size: 14px; }
+    .bc-macros { font-size: 13px; margin-top: 8px; font-variant-numeric: tabular-nums; }
   </style>
 </head>
 <body>
@@ -1151,6 +1162,19 @@
   <div id="lock-error">ACCESS DENIED — TRY AGAIN</div>
   <button id="lock-btn" onclick="unlock()">Unlock</button>
   <button id="pk-btn" onclick="passkeyUnlock()">🔑 Unlock with passkey</button>
+</div>
+
+<!-- Barcode scanner -->
+<div id="barcode-overlay" onclick="if (event.target === this) closeBarcode()">
+  <div class="demo-card">
+    <div class="demo-top"><div><div class="demo-title">Scan barcode</div>
+      <div class="demo-sub" style="text-transform:none" id="bc-sub">Point the camera at the barcode, or type the digits.</div></div>
+      <button class="demo-close" onclick="closeBarcode()">✕</button></div>
+    <video id="bc-video" playsinline muted></video>
+    <div class="bc-row"><input id="bc-code" inputmode="numeric" maxlength="14" placeholder="Barcode digits (8–14)"><button onclick="lookupBarcode()">Find</button></div>
+    <div id="bc-result"></div>
+    <div class="demo-credit">Nutrition data: Open Food Facts (open database). Only the barcode is sent.</div>
+  </div>
 </div>
 
 <!-- Recipe editor -->
@@ -1557,6 +1581,7 @@
       <div class="chips" id="fu-quick" style="display:none"></div>
       <button id="fu-yday" class="wk-sw" style="display:none;margin:10px 0 0" onclick="repeatYesterday()">↻ Repeat yesterday's meals</button>
       <button class="wk-save" style="margin-top:10px" onclick="logMealPrompt()">+ New meal (coach estimates)</button>
+      <button class="wk-do-btn" onclick="openBarcode()">📷 Scan a packaged food barcode</button>
     </div>
     <div>
       <div class="stats-title">My Recipes</div>
@@ -4080,6 +4105,97 @@
   }
 
 
+
+
+  // ── Barcode scanning (Open Food Facts) ──
+  let bcStream = null, bcTimer = null, bcProduct = null;
+  async function openBarcode() {
+    document.getElementById('barcode-overlay').classList.add('open');
+    document.getElementById('bc-result').innerHTML = '';
+    document.getElementById('bc-code').value = '';
+    const sub = document.getElementById('bc-sub'), video = document.getElementById('bc-video');
+    if (!('BarcodeDetector' in window) || !navigator.mediaDevices) {
+      sub.textContent = 'This browser can’t scan with the camera — type the digits under the barcode.';
+      return;
+    }
+    try {
+      const det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'upc_a', 'upc_e'] });
+      bcStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      video.srcObject = bcStream; video.style.display = 'block'; await video.play();
+      sub.textContent = 'Scanning… hold the barcode steady.';
+      const tick = async () => {
+        if (!bcStream) return;
+        try {
+          const codes = await det.detect(video);
+          if (codes.length) {
+            document.getElementById('bc-code').value = codes[0].rawValue;
+            if (navigator.vibrate) navigator.vibrate(80);
+            stopBarcodeCam(); lookupBarcode(); return;
+          }
+        } catch {}
+        bcTimer = setTimeout(tick, 250);
+      };
+      tick();
+    } catch { sub.textContent = 'Camera unavailable — type the digits instead.'; stopBarcodeCam(); }
+  }
+  function stopBarcodeCam() {
+    clearTimeout(bcTimer);
+    if (bcStream) bcStream.getTracks().forEach(t => t.stop());
+    bcStream = null;
+    const v = document.getElementById('bc-video'); v.style.display = 'none'; v.srcObject = null;
+  }
+  function closeBarcode() { stopBarcodeCam(); document.getElementById('barcode-overlay').classList.remove('open'); }
+  function bcMacros(grams) {
+    const f = (parseFloat(grams) || 0) / 100, p = bcProduct.per100;
+    return `${Math.round(p.calories * f)} kcal · ${(p.protein_g * f).toFixed(1)}g protein · ${(p.carbs_g * f).toFixed(1)}g carbs · ${(p.fat_g * f).toFixed(1)}g fat`;
+  }
+  async function lookupBarcode() {
+    const code = document.getElementById('bc-code').value.trim();
+    const out = document.getElementById('bc-result');
+    if (!/^\d{8,14}$/.test(code)) { out.innerHTML = '<div class="set-hint">Barcodes are 8–14 digits.</div>'; return; }
+    out.innerHTML = '<div class="set-hint">Looking it up…</div>';
+    let r;
+    try { r = await (await fetchRetry('/barcode/' + code, { headers: authHeaders() }, { timeoutMs: 20000, retries: 1 })).json(); }
+    catch { out.innerHTML = '<div class="set-hint">Network error — try again.</div>'; return; }
+    if (r.not_found) { bcManualForm(code, r.error); return; }
+    if (r.error) { out.innerHTML = `<div class="set-hint">${esc(r.error)}</div>`; return; }
+    bcProduct = r;
+    const g = r.serving_g || 100;
+    out.innerHTML = `<div class="bc-prod"><b>${esc(r.name)}</b>
+      <div class="set-hint" style="margin:3px 0 0">Per 100 g: ${Math.round(r.per100.calories)} kcal · ${esc(r.per100.protein_g)}g protein${r.serving_label ? ' · serving: ' + esc(r.serving_label) : ''}</div>
+      <div class="set-row"><label for="bc-g">How much did you have? (g)</label><input type="number" id="bc-g" min="1" max="2000" value="${esc(g)}"></div>
+      <div class="bc-macros" id="bc-mac">${bcMacros(g)}</div>
+      <button class="wk-save" style="margin-top:10px" onclick="logBarcode()">Log it</button>
+      <div class="set-msg" id="bc-msg"></div></div>`;
+    document.getElementById('bc-g').addEventListener('input', e => document.getElementById('bc-mac').textContent = bcMacros(e.target.value));
+  }
+  function bcManualForm(code, why) {
+    document.getElementById('bc-result').innerHTML = `<div class="bc-prod"><b>${esc(why || 'Not found')}</b>
+      <div class="set-hint" style="margin-top:4px">Copy it from the pack's nutrition label once — it's remembered for next time.</div>
+      <input id="bcm-name" class="set-input" placeholder="Product name" style="margin-top:6px">
+      <div class="rc-tot" style="display:grid">
+        <div><label>kcal /100g</label><input id="bcm-k" type="number"></div><div><label>protein</label><input id="bcm-p" type="number"></div>
+        <div><label>carbs</label><input id="bcm-c" type="number"></div><div><label>fat</label><input id="bcm-f" type="number"></div></div>
+      <button class="wk-do-btn" onclick="saveBarcodeManual('${esc(code)}')">Save product</button><div class="set-msg" id="bcm-msg"></div></div>`;
+  }
+  async function saveBarcodeManual(code) {
+    const v = id => parseFloat(document.getElementById(id).value) || 0;
+    const body = { code, name: document.getElementById('bcm-name').value,
+      per100: { calories: v('bcm-k'), protein_g: v('bcm-p'), carbs_g: v('bcm-c'), fat_g: v('bcm-f') } };
+    const r = await (await fetch('/barcode/save', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(body) })).json().catch(() => ({ message: 'Network error' }));
+    if (r.ok) lookupBarcode(); else document.getElementById('bcm-msg').textContent = r.message || 'Could not save.';
+  }
+  async function logBarcode() {
+    const msg = document.getElementById('bc-msg');
+    try {
+      const r = await (await fetch('/barcode/log', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ code: bcProduct.code, grams: parseFloat(document.getElementById('bc-g').value) || 0 }) })).json();
+      msg.style.color = r.ok ? 'var(--accent)' : 'var(--danger)';
+      msg.textContent = r.ok ? '✓ ' + r.message : (r.error || 'Could not log.');
+      if (r.ok) { loadFuel(); setTimeout(closeBarcode, 1200); }
+    } catch { msg.textContent = 'Network error — try again.'; }
+  }
 
   // ── Saved recipes ──
   async function loadRecipes() {
