@@ -38,7 +38,7 @@ def test_ingest_not_configured(client, db, monkeypatch):
 def test_health_endpoints(client, db, profile_doc):
     db["profile"].docs["user"] = dict(profile_doc)
     client.post("/health_log", json={"steps": 9000, "active_kcal": 500})
-    d = client.get("/health").get_json()
+    d = client.get("/health_data").get_json()
     assert d["today"]["steps"] == 9000 and d["today"]["active_kcal"] == 500
     assert len(d["week"]) == 7
 
@@ -58,3 +58,13 @@ def test_dashboard_includes_health(client, db, profile_doc):
     health.record_health({"steps": 11000, "active_kcal": 640})
     d = client.get("/dashboard").get_json()
     assert d["health"]["steps"] == 11000 and d["health"]["active_kcal"] == 640
+
+
+def test_public_health_check_never_exposes_watch_data(client, db, profile_doc, monkeypatch):
+    import bot
+    db["profile"].docs["user"] = dict(profile_doc)
+    client.post("/health_log", json={"steps": 9000})
+    monkeypatch.setattr(bot, "WEB_PASSWORD", "secret")
+    r = client.get("/health")                       # unauthenticated uptime check
+    assert r.status_code == 200 and r.get_data(as_text=True) == "OK"
+    assert client.get("/health_data").status_code == 401

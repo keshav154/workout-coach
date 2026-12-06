@@ -1460,9 +1460,12 @@ def ingest():
     return jsonify(resp)
 
 
-@flask_app.route("/health")
+@flask_app.route("/health_data")
 @require_auth
 def health_route():
+    # Was "/health", which collided with the public uptime check below — and
+    # require_auth lets GET /health through without a password, so watch
+    # data (steps, sleep, HR) was readable by anyone with the URL.
     from health import health_today, health_week
     return jsonify({"today": health_today(), "week": health_week()})
 
