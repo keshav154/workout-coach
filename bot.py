@@ -1634,6 +1634,55 @@ def log_meal_route():
     return jsonify({"ok": True, "totals": today_totals()})
 
 
+# ── Saved recipes ────────────────────────────────────────────────────────────
+@flask_app.route("/recipes", methods=["GET"])
+@require_auth
+def recipes_list():
+    from recipes import list_recipes
+    return jsonify({"recipes": list_recipes()})
+
+
+@flask_app.route("/recipes/calculate", methods=["POST"])
+@require_auth
+def recipes_calculate():
+    from recipes import calculate
+    ing = str((request.json or {}).get("ingredients") or "").strip()
+    if not ing:
+        return jsonify({"error": "List the ingredients, one per line."}), 400
+    return jsonify(calculate(ing))
+
+
+@flask_app.route("/recipes/save", methods=["POST"])
+@require_auth
+def recipes_save():
+    from recipes import save_recipe
+    d = request.json or {}
+    ok, msg, doc = save_recipe(d.get("name"), d.get("ingredients"), d.get("servings", 1),
+                               d.get("totals") or {})
+    return jsonify({"ok": ok, "message": msg, "recipe": doc}), (200 if ok else 400)
+
+
+@flask_app.route("/recipes/delete", methods=["POST"])
+@require_auth
+def recipes_delete():
+    from recipes import delete_recipe
+    return jsonify({"ok": delete_recipe(str((request.json or {}).get("id") or ""))})
+
+
+@flask_app.route("/recipes/log", methods=["POST"])
+@require_auth
+def recipes_log():
+    from nutrition import today_totals
+    from recipes import log_recipe
+    from trust import record_audit
+    d = request.json or {}
+    ok, msg, entry = log_recipe(str(d.get("id") or ""), d.get("servings", 1))
+    if not ok:
+        return jsonify({"ok": False, "error": msg}), 400
+    record_audit("meal", f"{entry['description']} ({entry['calories']:g} kcal)", ref=entry.get("id"))
+    return jsonify({"ok": True, "message": msg, "totals": today_totals()})
+
+
 @flask_app.route("/meal_quick")
 @require_auth
 def meal_quick():

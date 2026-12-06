@@ -77,6 +77,7 @@ const MOCK = {
   '/measurements': { series: {}, latest: {} }, '/photos': { photos: [] },
   '/achievements': { badges: [] }, '/chart_data': { weight: [], volume: [], exercises: {} },
   '/cardio': { types: ['Run'], today: [], recent: [] },
+  '/recipes': { recipes: [{ id: 'r', name: 'Bhurji', servings: 2, per_serving: { calories: 400, protein_g: 25, carbs_g: 8, fat_g: 28 } }] },
 };
 const fetch = async (url) => {
   const key = url.split('?')[0];
@@ -100,7 +101,7 @@ vm.runInContext(js, sandbox);
 
 (async () => {
   const fns = ['loadFuel', 'loadDashboard', 'loadMoney', 'loadStatsView', 'loadCardio', 'loadWater',
-               'loadWorkout', 'loadFreshness', 'offerPasskey', 'closeDemo'];
+               'loadWorkout', 'loadFreshness', 'offerPasskey', 'closeDemo', 'loadRecipes', 'openRecipe'];
   let failed = false;
   for (const name of fns) {
     try {

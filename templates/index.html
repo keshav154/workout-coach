@@ -1117,6 +1117,26 @@
     .wk-set-row.is-warmup { opacity: .6; }
     .wk-add-drop { background: none; border: 1px dashed var(--border); color: var(--muted); font-size: 11px;
       padding: 5px 10px; margin: 2px 0 6px; cursor: pointer; }
+
+    /* -- Recipes -- */
+    .rc-row { display: flex; align-items: center; gap: 8px; padding: 9px 2px; border-bottom: 1px solid var(--border); }
+    .rc-row:last-child { border-bottom: none; }
+    .rc-name { flex: 1; min-width: 0; font-size: 13px; }
+    .rc-name small { display: block; color: var(--muted); font-size: 10.5px; margin-top: 2px; }
+    .rc-serv { width: 52px; background: var(--bg); border: 1px solid var(--border); color: var(--fg); padding: 6px; font-size: 13px; }
+    .rc-log { background: var(--accent); color: var(--bg); border: none; padding: 7px 10px; font-weight: 700; font-size: 12px; cursor: pointer; }
+    .rc-del { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 13px; padding: 4px; }
+    #recipe-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(5,6,9,.78); display: none; align-items: flex-end; justify-content: center; }
+    #recipe-overlay.open { display: flex; }
+    .rc-ta { width: 100%; box-sizing: border-box; min-height: 120px; background: var(--bg); border: 1px solid var(--border);
+      color: var(--fg); padding: 10px; font-size: 14px; font-family: var(--font-body); }
+    .rc-lines { font-size: 12px; margin-top: 10px; }
+    .rc-line { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px solid var(--border); }
+    .rc-line span:last-child { color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .rc-src { font-size: 9px; padding: 1px 4px; border: 1px solid var(--border); color: var(--muted); margin-left: 4px; }
+    .rc-tot { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
+    .rc-tot label { font-size: 10px; color: var(--muted); }
+    .rc-tot input { width: 100%; box-sizing: border-box; background: var(--bg); border: 1px solid var(--border); color: var(--fg); padding: 7px; font-size: 13px; }
   </style>
 </head>
 <body>
@@ -1131,6 +1151,32 @@
   <div id="lock-error">ACCESS DENIED — TRY AGAIN</div>
   <button id="lock-btn" onclick="unlock()">Unlock</button>
   <button id="pk-btn" onclick="passkeyUnlock()">🔑 Unlock with passkey</button>
+</div>
+
+<!-- Recipe editor -->
+<div id="recipe-overlay" onclick="if (event.target === this) closeRecipe()">
+  <div class="demo-card">
+    <div class="demo-top"><div><div class="demo-title">New recipe</div>
+      <div class="demo-sub" style="text-transform:none">Enter it once, log a serving in one tap forever.</div></div>
+      <button class="demo-close" onclick="closeRecipe()">✕</button></div>
+    <div class="set-sec"><input id="rc-name" class="set-input" maxlength="60" placeholder="Name — e.g. Paneer bhurji"></div>
+    <div class="set-sec">
+      <div class="set-hint">Ingredients for the WHOLE batch, one per line. Weights give the best numbers: “250g paneer”, “1 tbsp ghee”, “2 onions”.</div>
+      <textarea id="rc-ing" class="rc-ta" placeholder="250g paneer&#10;1 tbsp ghee&#10;2 onion&#10;2 tomato&#10;1 tsp spices"></textarea>
+    </div>
+    <div class="set-row"><label for="rc-servings">This batch makes how many servings?</label><input type="number" id="rc-servings" min="0.5" max="50" step="0.5" value="2"></div>
+    <button class="wk-do-btn" id="rc-calc" onclick="calcRecipe()">Calculate macros</button>
+    <div class="rc-lines" id="rc-lines"></div>
+    <div class="rc-tot" id="rc-tot" style="display:none">
+      <div><label>kcal (batch)</label><input id="rc-kcal" type="number"></div>
+      <div><label>protein g</label><input id="rc-p" type="number"></div>
+      <div><label>carbs g</label><input id="rc-c" type="number"></div>
+      <div><label>fat g</label><input id="rc-f" type="number"></div>
+    </div>
+    <div class="set-hint" id="rc-per" style="margin-top:8px"></div>
+    <button class="wk-save" style="margin-top:12px" onclick="saveRecipe()">Save recipe</button>
+    <div class="set-msg" id="rc-msg"></div>
+  </div>
 </div>
 
 <!-- Journey report -->
@@ -1511,6 +1557,13 @@
       <div class="chips" id="fu-quick" style="display:none"></div>
       <button id="fu-yday" class="wk-sw" style="display:none;margin:10px 0 0" onclick="repeatYesterday()">↻ Repeat yesterday's meals</button>
       <button class="wk-save" style="margin-top:10px" onclick="logMealPrompt()">+ New meal (coach estimates)</button>
+    </div>
+    <div>
+      <div class="stats-title">My Recipes</div>
+      <div class="chart-card">
+        <div id="rc-list"></div>
+        <button class="wk-do-btn" onclick="openRecipe()">＋ New recipe</button>
+      </div>
     </div>
     <div>
       <div class="stats-title">Reuse a Past Meal</div>
@@ -2707,6 +2760,7 @@
     loadMealQuick();
     loadMicros();
     loadMealLibrary();
+    loadRecipes();
   }
 
   // ── Reuse any past meal (full searchable library) ──
@@ -4025,6 +4079,96 @@
     }
   }
 
+
+
+  // ── Saved recipes ──
+  async function loadRecipes() {
+    const box = document.getElementById('rc-list');
+    if (!box) return;
+    let r;
+    try { r = await (await fetch('/recipes', { headers: authHeaders() })).json(); } catch { return; }
+    const list = r.recipes || [];
+    box.innerHTML = list.length ? list.map(x => `<div class="rc-row">
+        <div class="rc-name">${esc(x.name)}<small>${esc(x.per_serving.calories)} kcal · ${esc(x.per_serving.protein_g)}g P · ${esc(x.per_serving.carbs_g)}g C · ${esc(x.per_serving.fat_g)}g F per serving</small></div>
+        <input class="rc-serv" type="number" min="0.25" max="10" step="0.25" value="1" aria-label="Servings">
+        <button class="rc-log" data-id="${esc(x.id)}">Log</button>
+        <button class="rc-del" data-id="${esc(x.id)}" title="Delete recipe">✕</button></div>`).join('')
+      : '<div class="meal-lib-empty">No recipes yet — save a home dish once, then log it in one tap.</div>';
+    box.querySelectorAll('.rc-log').forEach(b => b.onclick = () => logRecipe(b.dataset.id, b.previousElementSibling.value, b));
+    box.querySelectorAll('.rc-del').forEach(b => b.onclick = () => deleteRecipe(b.dataset.id));
+  }
+  async function logRecipe(id, servings, btn) {
+    btn.disabled = true;
+    try {
+      const r = await (await fetch('/recipes/log', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ id, servings: parseFloat(servings) || 1 }) })).json();
+      if (!r.ok) alert(r.error || 'Could not log.');
+      else { btn.textContent = '✓'; setTimeout(() => { btn.textContent = 'Log'; }, 1500); loadFuel(); }
+    } catch { alert('Network error — try again.'); }
+    btn.disabled = false;
+  }
+  async function deleteRecipe(id) {
+    if (!confirm('Delete this recipe? (Meals you already logged stay.)')) return;
+    await fetch('/recipes/delete', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ id }) }).catch(() => {});
+    loadRecipes();
+  }
+  function openRecipe() {
+    ['rc-name', 'rc-ing', 'rc-kcal', 'rc-p', 'rc-c', 'rc-f'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('rc-lines').innerHTML = '';
+    document.getElementById('rc-tot').style.display = 'none';
+    document.getElementById('rc-per').textContent = '';
+    document.getElementById('rc-msg').textContent = '';
+    document.getElementById('recipe-overlay').classList.add('open');
+  }
+  function closeRecipe() { document.getElementById('recipe-overlay').classList.remove('open'); }
+  function rcPer() {
+    const sv = parseFloat(document.getElementById('rc-servings').value) || 1;
+    const v = id => parseFloat(document.getElementById(id).value) || 0;
+    document.getElementById('rc-per').textContent =
+      `Per serving: ${Math.round(v('rc-kcal') / sv)} kcal · ${(v('rc-p') / sv).toFixed(1)}g protein · ${(v('rc-c') / sv).toFixed(1)}g carbs · ${(v('rc-f') / sv).toFixed(1)}g fat`;
+  }
+  ['rc-kcal', 'rc-p', 'rc-c', 'rc-f', 'rc-servings'].forEach(id => {
+    const el = document.getElementById(id); if (el && el.addEventListener) el.addEventListener('input', rcPer);
+  });
+  async function calcRecipe() {
+    const ing = document.getElementById('rc-ing').value.trim();
+    const btn = document.getElementById('rc-calc'), lines = document.getElementById('rc-lines');
+    if (!ing) { lines.textContent = 'Add the ingredients first.'; return; }
+    btn.disabled = true; btn.textContent = 'Calculating…';
+    try {
+      const r = await (await fetchTimeout('/recipes/calculate', { method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify({ ingredients: ing }) }, 70000)).json();
+      if (r.error) { lines.textContent = r.error; }
+      else {
+        const SRC = { db: 'verified', estimate: 'estimated', unknown: '?' };
+        lines.innerHTML = r.lines.map(l => `<div class="rc-line"><span>${esc(l.line)}<span class="rc-src">${SRC[l.source]}</span></span>
+          <span>${Math.round(l.calories)} kcal · ${l.protein_g}g P</span></div>`).join('') +
+          (r.unknown.length ? `<div class="set-hint" style="color:var(--danger);margin-top:6px">Couldn't estimate: ${esc(r.unknown.join(', '))} — add them to the totals yourself.</div>` : '');
+        document.getElementById('rc-kcal').value = Math.round(r.totals.calories);
+        document.getElementById('rc-p').value = r.totals.protein_g;
+        document.getElementById('rc-c').value = r.totals.carbs_g;
+        document.getElementById('rc-f').value = r.totals.fat_g;
+        document.getElementById('rc-tot').style.display = 'grid';
+        rcPer();
+      }
+    } catch { lines.textContent = 'Could not calculate — check your connection, or type the totals in yourself.'; document.getElementById('rc-tot').style.display = 'grid'; }
+    btn.disabled = false; btn.textContent = 'Recalculate';
+  }
+  async function saveRecipe() {
+    const msg = document.getElementById('rc-msg');
+    if (document.getElementById('rc-tot').style.display === 'none') { msg.textContent = 'Calculate (or enter) the macros first.'; return; }
+    const v = id => parseFloat(document.getElementById(id).value) || 0;
+    const body = { name: document.getElementById('rc-name').value, ingredients: document.getElementById('rc-ing').value,
+      servings: v('rc-servings'), totals: { calories: v('rc-kcal'), protein_g: v('rc-p'), carbs_g: v('rc-c'), fat_g: v('rc-f') } };
+    try {
+      const r = await (await fetch('/recipes/save', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(body) })).json();
+      msg.style.color = r.ok ? 'var(--accent)' : 'var(--danger)';
+      msg.textContent = r.message || (r.ok ? 'Saved.' : 'Could not save.');
+      if (r.ok) { loadRecipes(); setTimeout(closeRecipe, 900); }
+    } catch { msg.textContent = 'Network error — try again.'; }
+  }
 
   // ── Journey report ──
   function jrClose() { return `<button class="demo-close" onclick="closeJourney()">✕</button>`; }
