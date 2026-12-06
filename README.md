@@ -35,6 +35,16 @@ Refined-dark premium UI: a cool near-black ground with a single emerald-mint acc
 - **Muscle map**: a front/back body diagram on the Workout tab coloured by per-muscle freshness (fresh / recovering / fatigued) with muscles untrained for 8+ days flagged as detraining
 - **Full-history training calendar**: a GitHub-style calendar of every training day since your first session, with training-day count, % of days trained, best streak and total tonnage
 - **Passkey unlock**: set up Face ID / fingerprint from the menu, then unlock with "Unlock with passkey" instead of typing the access code (WebAuthn; tokens last 7 days, revoked if the passkey is deleted)
+- **Settings — your dumbbells & rest timer**: the dumbbells you own are editable (menu → Settings); every suggestion, deload, warm-up, autoregulation step and AI pick snaps to them, so buying heavier ones lifts the 24 kg ceiling
+- **Auto rest timer**: picking a set's reps starts the rest automatically — longer after compound lifts, shorter after isolation (both configurable); in a superset it waits for the last exercise; skips warm-ups and the gap before a drop set
+- **Set types**: tap the tag on any set to mark warm-up / drop / AMRAP / failure; "+ Drop set" adds one a dumbbell lighter. Warm-ups never count toward PRs, progression, tonnage or weekly muscle sets
+- **Journey report**: menu → My journey report (or the Progress tab) — training days, avg sessions/week vs plan, weeks on target, best streak, tonnage, a sessions-per-week chart, strength change per lift (estimated 1RM, first → now) with sparklines and ×bodyweight, whether auto-deloads cleared plateaus, body-weight trend and nutrition adherence; "Ask the coach" gives a deep-reasoning review
+- **Coach messages as phone notifications**: morning nudge, evening check-in, weekly recap and smart alerts arrive as app notifications (Settings → Enable on this phone), alongside Telegram/WhatsApp if configured — tapping one opens the Coach tab
+- **Daily AI self-check**: the smart-alert cron probes the model and notifies you (once a day) if it stops answering — retired model, dead key or outage
+- **Saved recipes**: enter a home dish once (whole-batch ingredients + servings) → per-serving macros (verified DB for counted items, AI estimate for weighed ones, editable) → log servings in one tap from the Fuel tab; chat logging learns it too
+- **Barcode scanning**: scan a packaged food (camera on Chrome/Android, typed digits elsewhere) → Open Food Facts nutrition → log the grams you ate; unknown products can be entered once from the label
+- **Video form check**: in any exercise's demo sheet, record one set — the phone sends ~8 still frames (not the video) and the vision coach reviews them against that lift's form cue, citing frame numbers and asking for a better angle rather than guessing
+- **Program builder library**: pick from ~260 home-doable exercises (each with an exact demo) as well as your own lifts
 - **Workout mode**: per-set logging UI with last-session weights pre-filled, PR detection and confetti, a rest timer (60/90/120s with vibration + beep), the day's warm-up routine plus computed warm-up sets (~55% of working weight), one-tap exercise swaps to equipment-appropriate alternatives, a session stopwatch that logs workout duration, and an A–F rotation strip
 - **Record wall**: best weight x reps per exercise on the Progress tab
 - **Instant Progress/Goals**: the Coach tab's "My Progress" and "My Goals" quick actions jump straight to the Progress tab's real numbers (streaks, plateaus, goal % bars) instead of asking the LLM and waiting on a reply
@@ -133,6 +143,10 @@ Push to GitHub and connect the repo to Render — `render.yaml` configures the s
 - `/cron/backup` — JSON backup sent to Telegram
 
 All accept `?secret=<CRON_SECRET>`.
+
+### Uptime monitoring
+
+`GET /health` is a public, data-free check that returns `OK` — point a free uptime monitor (e.g. UptimeRobot) at it to hear when the app is down. Watch data lives at the authenticated `/health_data`. AI outages are caught separately by the daily self-check in `/cron/check`.
 
 ### Free-tier sleep and missed crons
 
