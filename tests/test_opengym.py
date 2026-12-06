@@ -264,3 +264,17 @@ def test_long_message_is_trimmed_for_notification():
     import push
     title, body = push._title_and_body("Weekly recap\n" + "x" * 500)
     assert title == "Weekly recap" and len(body) <= 220 and body.endswith("…")
+
+
+def test_builder_library_includes_home_demo_exercises(client, db, monkeypatch):
+    import exercise_db
+    rows = _DB + [{"name": "Zottman Curl", "equipment": "dumbbell", "category": "strength",
+                   "images": ["z/0.jpg"], "instructions": ["x"]},
+                  {"name": "Calf Stretch", "equipment": None, "category": "stretching"}]
+    monkeypatch.setattr(exercise_db, "_data", rows)
+    lib = client.get("/exercise_library").get_json()["exercises"]
+    assert "Dumbbell Flat Bench Press" in lib                    # program lifts first
+    assert "Zottman Curl" in lib and "Calf Stretch" not in lib   # home strength only
+    assert "Barbell Bench Press - Medium Grip" not in lib        # no barbell
+    # A name picked from the library gets its exact demo, no fuzzy guess.
+    assert exercise_db.find_demo("Zottman Curl", rows)["name"] == "Zottman Curl"

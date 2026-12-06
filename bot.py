@@ -622,7 +622,13 @@ def program_route():
 @require_auth
 def exercise_library_route():
     from agent_core import exercise_library
-    return jsonify({"exercises": exercise_library()})
+    # Your program's lifts + known swaps first, then every home-doable
+    # exercise from the demo library (so new picks get an exact demo).
+    from exercise_db import home_exercise_names
+    mine = exercise_library()
+    seen = {n.lower() for n in mine}
+    extra = [n for n in home_exercise_names() if n.lower() not in seen]
+    return jsonify({"exercises": mine + extra, "library_count": len(extra)})
 
 
 @flask_app.route("/chart_data")

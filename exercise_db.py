@@ -214,6 +214,9 @@ def find_demo(name: str, data: list | None = None) -> dict:
     except Exception as e:
         log.warning(f"exercise db unavailable: {e}")
         return {"error": "Exercise library is unreachable right now — try again shortly."}
+    exact = next((e for e in rows if e.get("name", "").lower() == name.lower().strip()), None)
+    if exact:                                 # picked straight from the library
+        return _shape(exact) | {"others": []}
     idf = _idf(rows)
     q = _tokens(name)
     ranked = sorted(((sc, ex) for ex in rows if (sc := _score(q, ex, idf)) > 0),
@@ -231,6 +234,22 @@ def find_demo(name: str, data: list | None = None) -> dict:
     best = _shape(ranked[0][1])
     best["others"] = [ex.get("name") for _, ex in ranked[1:5]]
     return best
+
+
+HOME_EQUIPMENT = {"dumbbell", "body only", None, "other", "exercise ball"}
+_SKIP_CATEGORIES = {"stretching", "cardio", "olympic weightlifting", "strongman", "plyometrics"}
+
+
+def home_exercise_names(data: list | None = None) -> list[str]:
+    """Library exercises doable with dumbbells/bodyweight at home, for the
+    program builder's picker (each one then has an exact demo)."""
+    try:
+        rows = data if data is not None else _load()
+    except Exception:
+        return []
+    return sorted({e["name"] for e in rows
+                   if e.get("equipment") in HOME_EQUIPMENT
+                   and e.get("category") not in _SKIP_CATEGORIES and e.get("name")})
 
 
 def demo_by_exact(name: str, data: list | None = None) -> dict:
