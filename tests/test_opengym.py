@@ -129,6 +129,37 @@ def test_demo_aliases_and_text_fix():
     assert "error" in find_demo("Zercher yoke carry", _DB)
 
 
+def test_every_default_program_lift_has_a_curated_demo():
+    """Program lifts must never depend on fuzzy matching (it picked e.g. Bench
+    Press for Incline Press / Pullover / Skull Crusher / Step-Up)."""
+    import re
+    from agent_core import DEFAULT_PROGRAM
+    from exercise_db import CURATED
+    missing = []
+    for d in DEFAULT_PROGRAM.values():
+        for e in d["exercises"]:
+            n = e["name"].lower().strip()
+            key = re.sub(r"\s+", " ", re.sub(r"\([^)]*\)", " ", n)).strip()
+            if n not in CURATED and key not in CURATED:
+                missing.append(e["name"])
+    assert not missing, missing
+
+
+def test_movement_words_beat_equipment_words():
+    from exercise_db import find_demo
+    rows = _DB + [
+        {"name": "Incline Dumbbell Press", "equipment": "dumbbell", "images": [], "instructions": []},
+        {"name": "Straight-Arm Dumbbell Pullover", "equipment": "dumbbell", "images": [], "instructions": []},
+        {"name": "Lying Dumbbell Tricep Extension", "equipment": "dumbbell", "images": [], "instructions": []},
+        {"name": "Dumbbell Step Ups", "equipment": "dumbbell", "images": [], "instructions": []},
+    ]
+    # Non-curated spellings exercise the fuzzy path.
+    assert find_demo("Incline DB Press (bench at 30)", rows)["name"] == "Incline Dumbbell Press"
+    assert find_demo("DB Pullovers on bench", rows)["name"] == "Straight-Arm Dumbbell Pullover"
+    assert find_demo("DB Skullcrushers", rows)["name"] == "Lying Dumbbell Tricep Extension"
+    assert find_demo("DB step up onto bench", rows)["name"] == "Dumbbell Step Ups"
+
+
 def test_demo_route(client, db, monkeypatch):
     import exercise_db
     monkeypatch.setattr(exercise_db, "_data", _DB)
