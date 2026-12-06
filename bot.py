@@ -2310,7 +2310,15 @@ def cron_check():
     for m in msgs:
         notify(m)
     log.info(f"Smart-check cron: {len(msgs)} alert(s) sent")
-    return _cron_json({"sent": len(msgs)}, {"alerts": msgs})
+    # Daily AI self-check: alert (once a day) if the model stopped answering.
+    from monitor import ai_outage_message, ai_selfcheck
+    ai = ai_selfcheck()
+    outage = ai_outage_message(ai)
+    if outage:
+        notify(outage)
+    if not ai["ok"]:
+        log.error(f"AI self-check failed: {ai['error']}")
+    return _cron_json({"sent": len(msgs), "ai_ok": ai["ok"]}, {"alerts": msgs, "ai": ai})
 
 
 @flask_app.route("/cron/backup", methods=["GET", "POST"])

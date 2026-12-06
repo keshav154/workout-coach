@@ -179,3 +179,34 @@ def get_status() -> str:
                       ("cron_evening", "Evening check-in")]:
         lines.append(f"  {label}: {get_event(ev) or 'never'}")
     return "\n".join(lines)
+
+
+def ai_selfcheck() -> dict:
+    """Actively probe the AI model with a tiny prompt. Catches a retired model
+    or dead API key on the day it happens, even if nobody used the coach —
+    the Aug 2026 model retirement went unnoticed for weeks without this."""
+    try:
+        import llm
+    except Exception as e:
+        return {"ok": False, "model": "?", "error": f"LLM not configured: {e}"[:300]}
+    try:
+        out = llm.chat([{"role": "user", "content": "Reply with the single word OK."}],
+                       temperature=0)
+    except Exception as e:
+        return {"ok": False, "model": llm.MODEL, "error": str(e)[:300]}
+    if not (out or "").strip():
+        return {"ok": False, "model": llm.MODEL, "error": "empty reply from the model"}
+    return {"ok": True, "model": llm.MODEL, "error": None}
+
+
+def ai_outage_message(check: dict) -> str | None:
+    """User-facing alert for a failed self-check (once per day)."""
+    if check.get("ok"):
+        return None
+    if job_done("ai_outage_alert"):
+        return None
+    mark_job_done("ai_outage_alert")
+    return ("⚠️ AI coach is down\n"
+            f"Model {check.get('model')} failed its daily check: {check.get('error')}. "
+            "Weight suggestions and logging still work; AI chat, swaps and reviews won't. "
+            "Fix: check LLM_MODEL / LLM_API_KEY in Render, then open /status.")
