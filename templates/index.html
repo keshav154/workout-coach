@@ -1078,6 +1078,33 @@
     .set-chip { font-size: 11px; padding: 3px 8px; border: 1px solid var(--accent); color: var(--accent); border-radius: 3px; }
     .set-msg { font-size: 12px; margin-top: 10px; min-height: 16px; }
     .rt-auto { font-size: 9px; color: var(--muted); margin-left: 4px; text-transform: uppercase; letter-spacing: .05em; }
+
+    /* -- Journey report -- */
+    #journey-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(5,6,9,.78); display: none; align-items: flex-end; justify-content: center; }
+    #journey-overlay.open { display: flex; }
+    .jr-hl { margin: 12px 0 0 0; padding: 0; list-style: none; }
+    .jr-hl li { font-size: 13px; line-height: 1.45; padding: 7px 0; border-bottom: 1px solid var(--border); }
+    .jr-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 12px; }
+    .jr-tile { background: var(--card2); padding: 10px 6px; text-align: center; }
+    .jr-tile b { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+    .jr-tile span { font-size: 10px; color: var(--muted); }
+    .jr-h { font-size: 12px; font-weight: 700; margin: 18px 0 6px; }
+    .jr-sub { font-size: 10.5px; color: var(--muted); margin-bottom: 6px; }
+    .jr-bars svg { width: 100%; height: 110px; display: block; }
+    .jr-bars .bar { fill: var(--accent); }
+    .jr-bars .bar.partial { fill: var(--muted); }
+    .jr-bars .hit { fill: transparent; cursor: pointer; }
+    .jr-bars .hit:hover + .bar { opacity: .75; }
+    .jr-bars text { fill: var(--muted); font-size: 9px; font-family: var(--font-body); }
+    .jr-bars .tgt { stroke: var(--fg); stroke-width: 1; stroke-dasharray: 3 3; opacity: .55; }
+    .jr-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .jr-table th { text-align: left; color: var(--muted); font-weight: 600; font-size: 10px; padding: 4px 2px; border-bottom: 1px solid var(--border); }
+    .jr-table td { padding: 7px 2px; border-bottom: 1px solid var(--border); vertical-align: middle; font-variant-numeric: tabular-nums; }
+    .jr-table td.num { text-align: right; white-space: nowrap; }
+    .jr-up { color: var(--accent); font-weight: 700; }
+    .jr-flat { color: var(--danger); font-weight: 700; }
+    .jr-spark { width: 64px; height: 20px; display: block; }
+    .jr-coach { margin-top: 10px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; background: var(--card2); padding: 12px; display: none; }
   </style>
 </head>
 <body>
@@ -1092,6 +1119,11 @@
   <div id="lock-error">ACCESS DENIED — TRY AGAIN</div>
   <button id="lock-btn" onclick="unlock()">Unlock</button>
   <button id="pk-btn" onclick="passkeyUnlock()">🔑 Unlock with passkey</button>
+</div>
+
+<!-- Journey report -->
+<div id="journey-overlay" onclick="if (event.target === this) closeJourney()">
+  <div class="demo-card" id="journey-card"></div>
 </div>
 
 <!-- Settings sheet -->
@@ -1303,6 +1335,7 @@
       <div class="session-list" id="sv-plateaus"></div>
     </div>
     <div class="seg-sec" data-seg="strength">
+      <button class="wk-do-btn" style="margin:0 0 12px" onclick="openJourney()">📈 See your full journey report</button>
       <div class="stats-title">Training Calendar</div>
       <div class="chart-card" id="sv-heatmap"></div>
     </div>
@@ -1552,6 +1585,7 @@
   <div class="sheet-handle"></div>
   <button class="sheet-btn" onclick="closeSheet(); openProgram()"><span class="ico">🏗️</span>Program builder</button>
   <button class="sheet-btn" onclick="closeSheet(); openWeekly()"><span class="ico">🗓️</span>Weekly summary</button>
+  <button class="sheet-btn" onclick="closeSheet(); openJourney()"><span class="ico">📈</span>My journey report</button>
   <button class="sheet-btn" onclick="closeSheet(); openSettings()"><span class="ico">⚙️</span>Settings — dumbbells &amp; rest timer</button>
   <button class="sheet-btn" onclick="closeSheet(); setupPasskey()"><span class="ico">🔑</span>Set up passkey (Face ID / fingerprint)</button>
   <button class="sheet-btn" onclick="closeSheet(); quickSend('Give me a summary of my month — training, weight and spending')"><span class="ico">🔎</span>Ask about my data</button>
@@ -3966,6 +4000,106 @@
         f = (f + 1) % imgs.length; el.src = imgs[f];
       }, 1000);
     }
+  }
+
+
+  // ── Journey report ──
+  function jrClose() { return `<button class="demo-close" onclick="closeJourney()">✕</button>`; }
+  function closeJourney() { document.getElementById('journey-overlay').classList.remove('open'); }
+  function jrBars(weeks, target) {
+    // Single series: sessions per week; dashed line = weekly target.
+    const W = 320, H = 100, pad = 14, n = weeks.length;
+    const maxV = Math.max(target || 0, ...weeks.map(w => w.sessions), 1);
+    const slot = (W - 4) / n, bw = Math.max(3, Math.min(18, slot - 2));
+    const y = v => H - pad - (v / maxV) * (H - pad - 8);
+    const bars = weeks.map((w, i) => {
+      const x = 2 + i * slot + (slot - bw) / 2, top = y(w.sessions), h = (H - pad) - top;
+      const r = Math.min(4, bw / 2, h);
+      const tip = `Week of ${w.week}: ${w.sessions} session${w.sessions === 1 ? '' : 's'}, ${w.volume.toLocaleString()} kg` + (w.partial ? ' (this week, so far)' : '');
+      const path = h > 0
+        ? `M${x},${H - pad} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${H - pad} Z`
+        : '';
+      return `<g><title>${esc(tip)}</title><rect class="hit" x="${2 + i * slot}" y="0" width="${slot}" height="${H}"></rect>` +
+             (path ? `<path class="bar${w.partial ? ' partial' : ''}" d="${path}"></path>` : '') + `</g>`;
+    }).join('');
+    const ty = y(target);
+    const first = weeks[0] ? weeks[0].week.slice(5) : '', last = weeks.length ? 'now' : '';
+    return `<svg viewBox="0 0 ${W} ${H + 12}" preserveAspectRatio="none" role="img" aria-label="Sessions per week">
+      <line x1="0" x2="${W}" y1="${H - pad}" y2="${H - pad}" stroke="var(--border)"></line>
+      ${bars}
+      ${target ? `<line class="tgt" x1="0" x2="${W}" y1="${ty}" y2="${ty}"></line>` : ''}
+      <text x="2" y="${H + 8}">${esc(first)}</text><text x="${W - 2}" y="${H + 8}" text-anchor="end">${last}</text></svg>`;
+  }
+  function jrSpark(vals) {
+    if (!vals || vals.length < 2) return '';
+    const W = 64, H = 20, mn = Math.min(...vals), mx = Math.max(...vals), rg = (mx - mn) || 1;
+    const pts = vals.map((v, i) => [2 + i * (W - 6) / (vals.length - 1), H - 3 - (v - mn) / rg * (H - 6)]);
+    const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
+    const [lx, ly] = pts[pts.length - 1];
+    return `<svg class="jr-spark" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${d}" fill="none" stroke="var(--muted)" stroke-width="1.5" stroke-linejoin="round"></path>
+      <circle cx="${lx}" cy="${ly}" r="2.6" fill="var(--accent)"></circle></svg>`;
+  }
+  async function openJourney() {
+    const ov = document.getElementById('journey-overlay'), box = document.getElementById('journey-card');
+    box.innerHTML = `<div class="demo-top"><div><div class="demo-title">Your journey</div><div class="demo-sub">Crunching your history…</div></div>${jrClose()}</div>`;
+    ov.classList.add('open');
+    let r;
+    try { r = await (await fetchRetry('/journey', { headers: authHeaders() }, { timeoutMs: 45000, retries: 1 })).json(); }
+    catch { r = { error: 'Network error — try again.' }; }
+    if (r.error || r.empty) {
+      box.innerHTML = `<div class="demo-top"><div><div class="demo-title">Your journey</div>
+        <div class="demo-sub" style="text-transform:none">${esc(r.error || 'Log a few workouts and your report will appear here.')}</div></div>${jrClose()}</div>`;
+      return;
+    }
+    const t = r.training, b = r.body || {}, n = r.nutrition || {}, dl = r.deloads || {};
+    const tile = (v, l) => `<div class="jr-tile"><b>${esc(v)}</b><span>${esc(l)}</span></div>`;
+    const lifts = (r.lifts || []).map(l => {
+      const cls = l.gain_pct > 0 ? 'jr-up' : 'jr-flat';
+      return `<tr><td>${esc(l.name)}<div class="jr-sub" style="margin:2px 0 0">${esc(l.first.weight)}kg×${esc(l.first.reps)} → ${esc(l.latest.weight)}kg×${esc(l.latest.reps)} · ${esc(l.sessions)} sessions</div></td>
+        <td>${jrSpark(l.trend)}</td><td class="num ${cls}">${l.gain_pct > 0 ? '+' : ''}${Math.round(l.gain_pct)}%</td></tr>`;
+    }).join('');
+    const graded = (dl.improved || 0) + (dl.worse || 0);
+    box.innerHTML = `
+      <div class="demo-top"><div><div class="demo-title">Your journey</div>
+        <div class="demo-sub" style="text-transform:none">${esc(t.first_date)} → today · ${esc(t.span_days)} days</div></div>${jrClose()}</div>
+      <div class="jr-tiles">
+        ${tile(t.training_days, 'training days')}
+        ${tile(t.per_week + '/wk', 'avg (plan ' + t.target_per_week + ')')}
+        ${tile(t.best_streak, 'best streak (days)')}
+        ${tile(Math.round(t.total_volume_kg / 100) / 10 + 't', 'total lifted')}
+        ${tile(b.entries >= 2 ? (b.change_kg > 0 ? '+' : '') + b.change_kg + ' kg' : '—', 'body weight')}
+        ${tile(t.weeks_on_target + '/' + t.full_weeks, 'weeks on target')}
+      </div>
+      <ul class="jr-hl">${(r.highlights || []).map(h => `<li>${esc(h)}</li>`).join('')}</ul>
+      <div class="jr-h">Sessions per week</div>
+      <div class="jr-sub">Dashed line = your ${esc(t.target_per_week)}/week plan · grey = this week so far · tap a bar for details</div>
+      <div class="jr-bars">${jrBars(t.weeks || [], t.target_per_week)}</div>
+      <div class="jr-h">Strength by lift (estimated 1RM, first → now)</div>
+      ${lifts ? `<table class="jr-table"><thead><tr><th>Lift</th><th>Trend</th><th style="text-align:right">Change</th></tr></thead><tbody>${lifts}</tbody></table>`
+              : '<div class="jr-sub">Each lift needs 3+ sessions to show a trend.</div>'}
+      <div class="jr-h">Plateaus & auto-deloads</div>
+      <div class="jr-sub" style="font-size:12px;color:var(--fg)">${graded
+        ? `Auto-deloads cleared the plateau <b>${esc(dl.improved)}</b> of <b>${graded}</b> times` + (dl.pending ? ` (${esc(dl.pending)} still being judged).` : '.')
+        : (dl.total ? `${esc(dl.total)} auto-deload(s) so far — still being judged (takes ~2 weeks).` : 'No auto-deloads needed yet.')}
+        ${(dl.currently_stalled || []).length ? `<br>Currently stalled: <b>${esc(dl.currently_stalled.join(', '))}</b>` : ''}</div>
+      <div class="jr-h">Nutrition</div>
+      <div class="jr-sub" style="font-size:12px;color:var(--fg)">${n.logged_days
+        ? `Logged food on <b>${esc(n.logged_days)}</b> days · avg <b>${esc(n.avg_kcal)}</b> kcal (target ${esc(n.calorie_target ?? '—')}) · avg protein <b>${esc(n.avg_protein_g)}g</b> (target ${esc(n.protein_target_g ?? '—')}g)`
+        : 'No food logged in this period.'}
+        ${n.measured_maintenance ? `<br>Measured maintenance <b>${esc(n.measured_maintenance)}</b> kcal vs formula ${esc(n.formula_maintenance)}.` : ''}</div>
+      <button class="wk-save" style="margin-top:16px" id="jr-coach-btn" onclick="journeyCoach()">✨ Ask the coach for a review</button>
+      <div class="jr-coach" id="jr-coach"></div>`;
+  }
+  async function journeyCoach() {
+    const btn = document.getElementById('jr-coach-btn'), out = document.getElementById('jr-coach');
+    btn.disabled = true; btn.textContent = 'Coach is thinking deeply… (up to ~2 min)';
+    out.style.display = 'none';
+    try {
+      const r = await (await fetchTimeout('/journey/coach', { method: 'POST', headers: authHeaders() }, 120000)).json();
+      out.textContent = r.text || r.error || 'No reply.';
+    } catch { out.textContent = 'Coach took too long or is unreachable — try again.'; }
+    out.style.display = 'block';
+    btn.disabled = false; btn.textContent = '✨ Ask the coach again';
   }
 
   // ── Settings: owned dumbbells + auto rest ──

@@ -1023,6 +1023,33 @@ def mesocycle_view():
     return jsonify(mesocycle_status())
 
 
+# ── Journey report (whole-history review) ────────────────────────────────────
+@flask_app.route("/journey")
+@require_auth
+def journey_route():
+    from journey import journey_report
+    try:
+        return jsonify(journey_report())
+    except Exception as e:
+        log.error(f"journey report failed: {e}", exc_info=True)
+        return jsonify({"error": "Could not build the report."}), 500
+
+
+@flask_app.route("/journey/coach", methods=["POST"])
+@require_auth
+def journey_coach_route():
+    from journey import coach_take, journey_report
+    r = journey_report()
+    if r.get("empty"):
+        return jsonify({"error": "Log some workouts first."}), 400
+    try:
+        text = coach_take(r)
+    except Exception as e:
+        log.warning(f"journey coach take failed: {e}")
+        return jsonify({"error": "Coach is unavailable right now — the numbers above still stand."}), 503
+    return jsonify({"text": text or "No comment from the coach this time."})
+
+
 # ── Settings (equipment + auto rest) ─────────────────────────────────────────
 @flask_app.route("/settings", methods=["GET", "POST"])
 @require_auth
