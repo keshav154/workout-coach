@@ -461,6 +461,8 @@ def today_program():
     p    = prog.get(day, {})
     last = get_last_session_for_day(workout_log, day)
     linked = set(((profile or {}).get("supersets") or {}).get(day, []))
+    from settings import get_settings, rest_seconds_for
+    app_settings = get_settings()
     deload_week = should_suggest_deload(workout_log)
     autoflags   = set(get_autodeload_flags())
     deload_week_factor = get_param("deload_week_factor")
@@ -514,6 +516,7 @@ def today_program():
             "suggestion":    suggestion,
             "history":       hist,
             "superset_linked": ex["name"] in linked,
+            "rest_s":        rest_seconds_for(ex["name"], app_settings),
         })
     # Week-ahead preview: every rotation day with its exercises + last weights,
     # so tapping a rotation chip can show what's coming.
@@ -535,6 +538,7 @@ def today_program():
     consec = get_consecutive_workout_days(workout_log)
     return jsonify({"ready": True, "day": day, "name": p.get("name", ""),
                     "scheduled_day": scheduled, "override": day != scheduled,
+                    "settings": app_settings,
                     "today": today_iso(), "last_logged": last_logged,
                     "warmup": p.get("warmup", ""),
                     "rotation": [{"day": d0, "name": prog.get(d0, {}).get("name", "")}
@@ -1017,6 +1021,17 @@ def mesocycle_view():
     """Where the user is in their current training block (periodization)."""
     from mesocycle import mesocycle_status
     return jsonify(mesocycle_status())
+
+
+# ── Settings (equipment + auto rest) ─────────────────────────────────────────
+@flask_app.route("/settings", methods=["GET", "POST"])
+@require_auth
+def settings_route():
+    from settings import get_settings, update_settings
+    if request.method == "GET":
+        return jsonify(get_settings())
+    ok, msg, cur = update_settings(request.json or {})
+    return jsonify({"ok": ok, "message": msg, "settings": cur}), (200 if ok else 400)
 
 
 # ── Rest-timer push notifications (Web Push) ─────────────────────────────────

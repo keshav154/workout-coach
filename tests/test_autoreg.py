@@ -17,7 +17,7 @@ def test_eases_weight_when_readiness_low(db):
     out = P.autoregulate(_sug(weight=20.5), readiness=4)
     assert out["kind"] == "autoreg"
     assert out["weight"] < 20.5
-    assert out["weight"] in P.AVAILABLE_DUMBBELLS   # snapped to an owned dumbbell
+    assert out["weight"] in P.get_dumbbells()   # snapped to an owned dumbbell
     assert "readiness 4/10" in out["reason"]
 
 
@@ -46,6 +46,6 @@ def test_respects_learned_threshold(db):
 
 
 def test_lightest_weight_cannot_go_lower(db):
-    lightest = P.AVAILABLE_DUMBBELLS[0]
+    lightest = P.get_dumbbells()[0]
     out = P.autoregulate(_sug(weight=lightest), readiness=1)
     assert out["weight"] == lightest and out["kind"] == "weight_up"   # unchanged

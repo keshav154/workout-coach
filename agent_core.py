@@ -306,7 +306,39 @@ def exercise_library() -> list[str]:
     return sorted(names)
 
 
-AVAILABLE_DUMBBELLS = [4.5, 8, 9, 10, 11.5, 13.5, 16, 18, 20.5, 22, 24]
+DEFAULT_DUMBBELLS = [4.5, 8, 9, 10, 11.5, 13.5, 16, 18, 20.5, 22, 24]
+AVAILABLE_DUMBBELLS = DEFAULT_DUMBBELLS        # back-compat alias; use get_dumbbells()
+
+
+def get_dumbbells() -> list[float]:
+    """The dumbbell weights the user actually owns (kg, ascending). Editable
+    from Settings → Equipment; falls back to the default set."""
+    try:
+        vals = (load_profile() or {}).get("dumbbells") or []
+        clean = sorted({round(float(v), 2) for v in vals if 0 < float(v) <= 100})
+        if clean:
+            return clean
+    except Exception:
+        pass
+    return list(DEFAULT_DUMBBELLS)
+
+
+def dumbbell_list_str() -> str:
+    return ", ".join(f"{x:g}" for x in get_dumbbells())
+
+
+def save_dumbbells(values) -> tuple[bool, str, list[float]]:
+    """Validate + store the owned dumbbell set. Returns (ok, message, list)."""
+    try:
+        clean = sorted({round(float(v), 2) for v in values})
+    except (TypeError, ValueError):
+        return False, "Weights must be numbers.", []
+    if not clean or any(v <= 0 or v > 100 for v in clean):
+        return False, "Each weight must be between 0 and 100 kg.", []
+    if len(clean) > 40:
+        return False, "That's more than 40 weights — trim the list.", []
+    save_profile({"dumbbells": clean})
+    return True, f"Saved {len(clean)} dumbbell weights ({clean[0]:g}–{clean[-1]:g} kg).", clean
 
 
 def warmup_weight_for(working_kg) -> float | None:
@@ -319,8 +351,9 @@ def warmup_weight_for(working_kg) -> float | None:
         return None
     if w < 9:
         return None
-    candidates = [a for a in AVAILABLE_DUMBBELLS if a <= w * 0.55]
-    return candidates[-1] if candidates else AVAILABLE_DUMBBELLS[0]
+    owned = get_dumbbells()
+    candidates = [a for a in owned if a <= w * 0.55]
+    return candidates[-1] if candidates else owned[0]
 
 DEFAULT_MEMORY = {
     "preferences":        [],
@@ -738,7 +771,7 @@ Ask ONE question at a time, in this order:
 9. Any injuries or body parts to avoid?
 10. Have they been working out recently? (yes / no / used to but stopped)
     - If yes or used to: ask which exercises they were doing and roughly what dumbbell weights they were using.
-      Map their answer to the closest available weights: 4.5, 8, 9, 10, 11.5, 13.5, 16, 18, 20.5, 22, 24 kg.
+      Map their answer to the closest available weights: {DUMBBELLS} kg.
       Save these as starting weights in recent_weights.
     - If no (complete beginner to weights): set recent_weights as empty, coach will start them light.
 
@@ -771,13 +804,13 @@ If they are a complete beginner with no recent training, set all weights to 0 (c
 
 Then immediately greet them warmly, show their calorie target, protein target, and tell them the 6-day Push/Pull/Legs split that trains every muscle twice a week (A: Push-chest, B: Pull-back, C: Legs-quad, D: Push-shoulders, E: Pull-width+arms, F: Legs-posterior). Tell them to tap "Today's Workout" to begin.
 
-Equipment available: adjustable dumbbells (4.5, 8, 9, 10, 11.5, 13.5, 16, 18, 20.5, 22, 24 kg), incline-decline bench, treadmill.
+Equipment available: adjustable dumbbells ({DUMBBELLS} kg), incline-decline bench, treadmill.
 Keep messages short, warm, and encouraging. Mobile-friendly plain text only.
 """
 
 
 def build_onboarding_prompt() -> str:
-    return ONBOARDING_PROMPT
+    return ONBOARDING_PROMPT.replace("{DUMBBELLS}", dumbbell_list_str())
 
 
 def format_memory_block(mem: dict) -> str:
@@ -873,7 +906,7 @@ USER PROFILE:
   Diet: {profile['diet']} | Session: {profile['session_min']} min | Activity outside gym: {profile.get('activity_level','sedentary')}
   Injuries: {injuries}
   Equipment: adjustable dumbbells, incline-decline bench, treadmill (the user does NOT have resistance bands — never suggest band exercises)
-  Available dumbbell weights (kg): 4.5, 8, 9, 10, 11.5, 13.5, 16, 18, 20.5, 22, 24
+  Available dumbbell weights (kg): {dumbbell_list_str()}
   IMPORTANT: Always recommend weights from the above list only. Never suggest a weight not in this list.
   When progressive overload calls for an increase, pick the next available weight up from the list.
   Calorie target (auto-adjusted): {cal_target} kcal/day
@@ -939,7 +972,7 @@ WORKOUT:
     - Only present the FULL workout listing when: this is the first time it's being shown in the conversation, OR the user explicitly asks to see it again ("show me the workout again", "what's the list").
 - Before presenting the workout (first time only), REASON in your hidden section (before ===REPLY===) exercise by exercise to pick a concrete recommendation for each one. Use DOUBLE PROGRESSION:
     1. Start from last session's top set for that exercise (shown in the program block above as "last: Xkg x Y reps").
-    2. If they hit the TOP of the rep range last time, progress to the next available dumbbell weight up (4.5, 8, 9, 10, 11.5, 13.5, 16, 18, 20.5, 22, 24 kg) and reset to the BOTTOM of the rep range.
+    2. If they hit the TOP of the rep range last time, progress to the next available dumbbell weight up ({dumbbell_list_str()} kg) and reset to the BOTTOM of the rep range.
     3. If they did NOT yet reach the top of the range, keep the SAME weight and tell them to add 1-2 reps this time. Adding reps at the same weight is real progress — treat it as progression, not a plateau.
     4. Only if they are already at the heaviest dumbbell AND the top of the range: suggest adding a set or slowing the tempo.
     5. If no history exists, use their onboarding starting weight; if that's 0, pick a sensible beginner weight and say it's a starting estimate to adjust live.

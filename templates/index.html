@@ -1047,6 +1047,8 @@
     /* -- Exercise demo sheet -- */
     #demo-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(5,6,9,.78); display: none; align-items: flex-end; justify-content: center; }
     #demo-overlay.open { display: flex; }
+    #settings-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(5,6,9,.78); display: none; align-items: flex-end; justify-content: center; }
+    #settings-overlay.open { display: flex; }
     .demo-card { background: var(--card); border-top: 1px solid var(--border); width: 100%; max-width: 640px; max-height: 88vh; overflow-y: auto; padding: 16px; }
     .demo-top { display: flex; align-items: flex-start; gap: 10px; }
     .demo-top > div:first-child { flex: 1; }
@@ -1061,6 +1063,21 @@
     .demo-yt { display: inline-block; margin-top: 12px; color: var(--accent3); font-size: 12px; }
     .demo-credit { font-size: 9.5px; color: var(--muted); margin-top: 10px; }
     .wk-ex.ss-linked { border-left: 3px solid var(--accent2); }
+
+    /* -- Settings sheet -- */
+    .set-sec { margin-top: 16px; }
+    .set-sec h3 { font-size: 13px; margin: 0 0 4px; }
+    .set-hint { font-size: 11px; color: var(--muted); margin-bottom: 8px; line-height: 1.45; }
+    .set-input { width: 100%; box-sizing: border-box; background: var(--bg); border: 1px solid var(--border); color: var(--fg);
+      padding: 10px; font-size: 14px; font-family: var(--font-body); }
+    .set-row { display: flex; align-items: center; gap: 10px; margin: 8px 0; font-size: 13px; }
+    .set-row label { flex: 1; }
+    .set-row input[type=number] { width: 80px; background: var(--bg); border: 1px solid var(--border); color: var(--fg); padding: 8px; font-size: 14px; }
+    .set-row input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); }
+    .set-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+    .set-chip { font-size: 11px; padding: 3px 8px; border: 1px solid var(--accent); color: var(--accent); border-radius: 3px; }
+    .set-msg { font-size: 12px; margin-top: 10px; min-height: 16px; }
+    .rt-auto { font-size: 9px; color: var(--muted); margin-left: 4px; text-transform: uppercase; letter-spacing: .05em; }
   </style>
 </head>
 <body>
@@ -1075,6 +1092,30 @@
   <div id="lock-error">ACCESS DENIED — TRY AGAIN</div>
   <button id="lock-btn" onclick="unlock()">Unlock</button>
   <button id="pk-btn" onclick="passkeyUnlock()">🔑 Unlock with passkey</button>
+</div>
+
+<!-- Settings sheet -->
+<div id="settings-overlay" class="demo-overlay-like" onclick="if (event.target === this) closeSettings()">
+  <div class="demo-card">
+    <div class="demo-top"><div><div class="demo-title">Settings</div>
+      <div class="demo-sub" style="text-transform:none">Equipment and rest timer</div></div>
+      <button class="demo-close" onclick="closeSettings()">✕</button></div>
+    <div class="set-sec">
+      <h3>🏋️ Dumbbells you own (kg)</h3>
+      <div class="set-hint">Every weight suggestion, deload, warm-up and AI pick snaps to these. Add heavier ones here when you buy them, or suggestions will stall at your current max.</div>
+      <input id="set-dumbbells" class="set-input" inputmode="decimal" placeholder="e.g. 4.5, 8, 10, 12.5, 15, 20, 24, 26" />
+      <div class="set-chips" id="set-db-chips"></div>
+    </div>
+    <div class="set-sec">
+      <h3>⏱ Rest timer</h3>
+      <div class="set-row"><label for="set-auto">Start automatically when I log a set's reps</label><input type="checkbox" id="set-auto"></div>
+      <div class="set-row"><label for="set-rc">Rest after compound lifts (press, row, squat…)</label><input type="number" id="set-rc" min="20" max="600" step="5"> s</div>
+      <div class="set-row"><label for="set-ri">Rest after isolation lifts (curls, raises, flyes…)</label><input type="number" id="set-ri" min="20" max="600" step="5"> s</div>
+      <div class="set-hint">In a superset, the timer waits until you've done the second exercise.</div>
+    </div>
+    <button class="wk-save" style="margin-top:14px" onclick="saveSettings()">Save settings</button>
+    <div class="set-msg" id="set-msg"></div>
+  </div>
 </div>
 
 <!-- Exercise demo sheet -->
@@ -1511,6 +1552,7 @@
   <div class="sheet-handle"></div>
   <button class="sheet-btn" onclick="closeSheet(); openProgram()"><span class="ico">🏗️</span>Program builder</button>
   <button class="sheet-btn" onclick="closeSheet(); openWeekly()"><span class="ico">🗓️</span>Weekly summary</button>
+  <button class="sheet-btn" onclick="closeSheet(); openSettings()"><span class="ico">⚙️</span>Settings — dumbbells &amp; rest timer</button>
   <button class="sheet-btn" onclick="closeSheet(); setupPasskey()"><span class="ico">🔑</span>Set up passkey (Face ID / fingerprint)</button>
   <button class="sheet-btn" onclick="closeSheet(); quickSend('Give me a summary of my month — training, weight and spending')"><span class="ico">🔎</span>Ask about my data</button>
   <button class="sheet-btn" onclick="closeSheet(); quickSend('Is everything working? Run a system status check')"><span class="ico">🩺</span>System status</button>
@@ -1953,6 +1995,10 @@
       wkScheduled = d.scheduled_day || d.day;
       if (!d.override) wkOverride = null;
       wkExercises = d.exercises || [];
+      if (d.settings) {
+        appSettings = d.settings;
+        if ((d.settings.dumbbells || []).length) DUMBBELLS = d.settings.dumbbells;
+      }
       document.getElementById('wk-result').innerHTML = '';
       title.innerHTML = 'DAY ' + d.day + ' — ' + d.name.toUpperCase() +
         ' <span style="color:var(--muted);font-weight:400;cursor:pointer" onclick="loadWorkout(true)">↻ refresh</span>';
@@ -2159,7 +2205,8 @@
   }
 
   // ── Weight / reps dropdown builders ──
-  const DUMBBELLS = [4.5, 8, 9, 10, 11.5, 13.5, 16, 18, 20.5, 22, 24];
+  let DUMBBELLS = [4.5, 8, 9, 10, 11.5, 13.5, 16, 18, 20.5, 22, 24];   // replaced by Settings
+  let appSettings = { auto_rest: true, rest_compound: 120, rest_isolation: 75 };
   function weightOptions(preset) {
     const vals = [...DUMBBELLS];
     if (preset != null && preset > 0 && !vals.includes(preset)) {
@@ -3920,6 +3967,70 @@
       }, 1000);
     }
   }
+
+  // ── Settings: owned dumbbells + auto rest ──
+  function dbChips(vals) {
+    document.getElementById('set-db-chips').innerHTML =
+      vals.map(v => `<span class="set-chip">${esc(v)} kg</span>`).join('');
+  }
+  async function openSettings() {
+    document.getElementById('settings-overlay').classList.add('open');
+    document.getElementById('set-msg').textContent = '';
+    try { appSettings = await (await fetchRetry('/settings', { headers: authHeaders() })).json(); } catch {}
+    const dbs = appSettings.dumbbells || DUMBBELLS;
+    document.getElementById('set-dumbbells').value = dbs.join(', ');
+    dbChips(dbs);
+    document.getElementById('set-auto').checked = appSettings.auto_rest !== false;
+    document.getElementById('set-rc').value = appSettings.rest_compound || 120;
+    document.getElementById('set-ri').value = appSettings.rest_isolation || 75;
+  }
+  function closeSettings() { document.getElementById('settings-overlay').classList.remove('open'); }
+  async function saveSettings() {
+    const msg = document.getElementById('set-msg');
+    const body = {
+      dumbbells: document.getElementById('set-dumbbells').value,
+      auto_rest: document.getElementById('set-auto').checked,
+      rest_compound: document.getElementById('set-rc').value,
+      rest_isolation: document.getElementById('set-ri').value,
+    };
+    msg.style.color = 'var(--muted)'; msg.textContent = 'Saving…';
+    try {
+      const r = await (await fetch('/settings', { method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) })).json();
+      if (!r.ok) { msg.style.color = 'var(--danger)'; msg.textContent = r.message || 'Could not save.'; return; }
+      appSettings = r.settings;
+      DUMBBELLS = r.settings.dumbbells;
+      dbChips(DUMBBELLS);
+      msg.style.color = 'var(--accent)'; msg.textContent = '✓ ' + r.message;
+      wkDay = null;                         // re-render workout with new weights/rest
+    } catch { msg.style.color = 'var(--danger)'; msg.textContent = 'Network error — try again.'; }
+  }
+
+  // Auto rest: picking the reps for a set = set done → start the right rest.
+  // In a superset, rest only after the LAST exercise of the group.
+  document.addEventListener('change', e => {
+    const sel = e.target;
+    if (!sel.classList || !sel.classList.contains('wk-r') || !sel.value) return;
+    if (appSettings.auto_rest === false) return;
+    const cards = [...document.querySelectorAll('.wk-ex')];
+    const card = sel.closest('.wk-ex');
+    const i = cards.indexOf(card);
+    if (i < 0) return;
+    const next = cards[i + 1];
+    if (next && next.classList.contains('ss-linked')) {
+      flashRest('→ superset: ' + (next.dataset.name || 'next exercise'));
+      return;
+    }
+    const ex = wkExercises[i] || {};
+    startRest(ex.rest_s || 90, true);
+  });
+  function flashRest(text) {
+    const el = document.getElementById('rt-display');
+    if (!el || rtEnd !== null) return;
+    el.textContent = text;
+    setTimeout(() => { if (rtEnd === null) el.textContent = 'REST'; }, 2500);
+  }
+
   function closeDemo() {
     clearInterval(demoTimer);
     document.getElementById('demo-overlay').classList.remove('open');

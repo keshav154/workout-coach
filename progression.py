@@ -8,7 +8,7 @@ import re
 from collections import defaultdict
 from datetime import datetime, timedelta
 
-from agent_core import AVAILABLE_DUMBBELLS, _col, _num, load_log, today
+from agent_core import _col, _num, get_dumbbells, load_log, today
 
 log = logging.getLogger(__name__)
 
@@ -212,7 +212,7 @@ def _rep_bounds(rep_range) -> tuple[int, int]:
 
 
 def next_dumbbell_up(weight: float) -> float | None:
-    for a in AVAILABLE_DUMBBELLS:
+    for a in get_dumbbells():
         if a > _num(weight) + 1e-9:
             return a
     return None                          # already at the heaviest dumbbell
@@ -230,7 +230,8 @@ def suggest_next(rep_range, last_weight, last_reps, deload_factor: float | None 
     bottom, top = _rep_bounds(rep_range)
     if deload_factor:
         target = lw * deload_factor
-        lighter = [a for a in AVAILABLE_DUMBBELLS if a <= target] or [AVAILABLE_DUMBBELLS[0]]
+        owned = get_dumbbells()
+        lighter = [a for a in owned if a <= target] or [owned[0]]
         pct = round((1 - deload_factor) * 100)
         return {"weight": lighter[-1], "target_reps": top, "kind": "deload",
                 "reason": f"deload — ~{pct}% lighter than {lw:g}kg"}
@@ -272,7 +273,7 @@ def autoregulate(suggestion: dict | None, readiness: int | None,
     if w <= 0:
         return suggestion
     target = w * (1 - trim)
-    lighter = [a for a in AVAILABLE_DUMBBELLS if a <= target]
+    lighter = [a for a in get_dumbbells() if a <= target]
     new_w = lighter[-1] if lighter else None
     if new_w is None or new_w >= w:               # nothing lighter to drop to
         return suggestion
@@ -320,7 +321,8 @@ def ai_suggest_exercise(name: str, rep_range: str = "8-12") -> dict:
         pass
     plateaued = name in set(detect_plateau_exercise_names(wlog))
     bottom, top = _rep_bounds(rep_range)
-    dumbbells = ", ".join(f"{x:g}" for x in AVAILABLE_DUMBBELLS)
+    owned = get_dumbbells()
+    dumbbells = ", ".join(f"{x:g}" for x in owned)
     hist_lines = "\n".join(
         f"- {h['date']}: {h['weight']:g}kg x {h['reps']}"
         + (f" @RPE{h['rpe']}" if h.get("rpe") else "")
@@ -361,7 +363,7 @@ def ai_suggest_exercise(name: str, rep_range: str = "8-12") -> dict:
         w = float(obj.get("weight"))
     except (TypeError, ValueError):
         w = last_w
-    weight = min(AVAILABLE_DUMBBELLS, key=lambda a: abs(a - w))   # snap to owned dumbbell
+    weight = min(owned, key=lambda a: abs(a - w))   # snap to owned dumbbell
     try:
         tr = int(float(obj.get("target_reps") or top))
     except (TypeError, ValueError):
@@ -449,7 +451,7 @@ def pr_predictions(log: dict | None = None, n_recent: int = 6) -> list[dict]:
         # advance until it's actually harder than what they can do now.
         target_w = cur["weight"]
         target_e1 = 0.0
-        for _ in range(len(AVAILABLE_DUMBBELLS)):
+        for _ in range(len(get_dumbbells())):
             nxt = next_dumbbell_up(target_w)
             if nxt is None:
                 target_w = None
