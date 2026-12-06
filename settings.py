@@ -11,7 +11,8 @@ import re
 
 from agent_core import get_dumbbells, load_profile, save_dumbbells, save_profile
 
-DEFAULTS = {"auto_rest": True, "rest_compound": 120, "rest_isolation": 75}
+DEFAULTS = {"auto_rest": True, "rest_compound": 120, "rest_isolation": 75,
+            "phone_notifications": True}
 REST_BOUNDS = (20, 600)
 
 # Isolation keywords win over compound ones ("dumbbell bench fly" is a fly).
@@ -53,8 +54,9 @@ def update_settings(data: dict) -> tuple[bool, str, dict]:
         if not ok:
             return False, msg, get_settings()
         msgs.append(msg)
-    if "auto_rest" in data:
-        patch["auto_rest"] = bool(data["auto_rest"])
+    for k in ("auto_rest", "phone_notifications"):
+        if k in data:
+            patch[k] = bool(data[k])
     for k in ("rest_compound", "rest_isolation"):
         if k in data:
             try:

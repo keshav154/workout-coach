@@ -228,3 +228,39 @@ def test_passkey_status_and_registration_guard(client, db, monkeypatch):
     assert r.status_code == 200 and r.get_json()["rp"]["id"] == "localhost"
     # Login with none registered -> 404
     assert client.post("/passkey/login/options", headers={"Origin": "http://localhost"}).status_code == 404
+
+
+# ── Coach messages as app notifications ─────────────────────────────────────
+def test_notify_broadcasts_to_subscribed_phones(db, profile_doc, monkeypatch):
+    import notifier
+    import push
+    db["profile"].docs["user"] = dict(profile_doc)
+    push.save_subscription(_SUB, "https://app.example")
+    got = []
+    monkeypatch.setattr(push, "send", lambda sub, origin, payload: got.append(payload) or True)
+    monkeypatch.setattr(notifier, "TELEGRAM_BOT_TOKEN", "")
+    monkeypatch.setattr(notifier, "TWILIO_ACCOUNT_SID", "")
+    assert notifier.notify("☀️ *Morning, K!*\nDay B today — Pull. Protein target 180g.") is True
+    assert got[0]["title"] == "☀️ Morning, K!" and "Day B today" in got[0]["body"]
+    assert got[0]["url"] == "/?tab=chat"
+    assert notifier.notify_config()["channel"] == "app"
+
+
+def test_phone_notifications_can_be_turned_off(client, db, profile_doc, monkeypatch):
+    import notifier
+    import push
+    db["profile"].docs["user"] = dict(profile_doc)
+    push.save_subscription(_SUB, "https://app.example")
+    got = []
+    monkeypatch.setattr(push, "send", lambda *a: got.append(a) or True)
+    monkeypatch.setattr(notifier, "TELEGRAM_BOT_TOKEN", "")
+    monkeypatch.setattr(notifier, "TWILIO_ACCOUNT_SID", "")
+    client.post("/settings", json={"phone_notifications": False})
+    assert notifier.notify("hi") is False and not got
+    assert notifier.notify_config()["channel"] == "none"
+
+
+def test_long_message_is_trimmed_for_notification():
+    import push
+    title, body = push._title_and_body("Weekly recap\n" + "x" * 500)
+    assert title == "Weekly recap" and len(body) <= 220 and body.endswith("…")

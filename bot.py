@@ -139,7 +139,7 @@ def manifest():
 @flask_app.route("/sw.js")
 def service_worker():
     js = """
-const CACHE = 'coachxkeshav-v45';
+const CACHE = 'coachxkeshav-v46';
 // Rest-timer alerts (Web Push) — fire even with the screen locked. Skipped if
 // the app is open and visible, since the page already beeps/vibrates itself.
 self.addEventListener('push', e => {
@@ -150,15 +150,17 @@ self.addEventListener('push', e => {
     return self.registration.showNotification(d.title || 'Rest over — GO!', {
       body: d.body || 'Time for your next set.', tag: d.tag || 'rest-timer',
       renotify: true, requireInteraction: false, vibrate: [300, 120, 300, 120, 300],
-      icon: '/icon.svg', badge: '/icon.svg',
+      icon: '/icon.svg', badge: '/icon.svg', data: { url: d.url || '/' },
     });
   }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || '/';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
     const c = cs.find(x => 'focus' in x);
-    return c ? c.focus() : self.clients.openWindow('/');
+    if (c) { c.postMessage({ openTab: new URL(url, self.location.origin).searchParams.get('tab') }); return c.focus(); }
+    return self.clients.openWindow(url);
   }));
 });
 self.addEventListener('install', e => {

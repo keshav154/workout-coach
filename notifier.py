@@ -142,11 +142,26 @@ def send_whatsapp(body: str) -> bool:
         return False
 
 
+def _push(body: str) -> bool:
+    """App notification to every subscribed phone (best-effort)."""
+    try:
+        from push import broadcast
+        return broadcast(body) > 0
+    except Exception as e:
+        log.warning(f"Push broadcast failed: {e}")
+        return False
+
+
 def notify(body: str) -> bool:
-    """Send via the best available channel — Telegram first, WhatsApp fallback."""
+    """Send a coach message everywhere it can reach you: an app notification
+    on every subscribed phone, plus Telegram (or WhatsApp fallback) if set up.
+    True if ANY channel delivered it."""
+    pushed = _push(body)
     if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID:
-        return send_telegram(body)
-    return send_whatsapp(body)
+        return send_telegram(body) or pushed
+    if TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN:
+        return send_whatsapp(body) or pushed
+    return pushed
 
 
 def notify_config() -> dict:
@@ -157,10 +172,17 @@ def notify_config() -> dict:
     tg_ready = bool(TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID)
     wa_ready = bool(TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN
                     and TWILIO_WHATSAPP_FROM and ALLOWED_WHATSAPP_NUMBER)
+    try:
+        from push import notifications_enabled, subscriber_count
+        push_devices = subscriber_count() if notifications_enabled() else 0
+    except Exception:
+        push_devices = 0
     if tg_ready:
-        channel, hint = "telegram", ""
+        channel, hint = "telegram" + (" + app" if push_devices else ""), ""
     elif wa_ready:
-        channel, hint = "whatsapp", ""
+        channel, hint = "whatsapp" + (" + app" if push_devices else ""), ""
+    elif push_devices:
+        channel, hint = "app", ""
     else:
         channel = "none"
         missing = []
@@ -170,11 +192,13 @@ def notify_config() -> dict:
             missing.append("TELEGRAM_CHAT_ID")
         hint = ("Outbound notifications are NOT configured — the bot can reply to "
                 "messages you send it, but cannot start a message on its own. "
-                "Set these env vars in Render: " + ", ".join(missing) + ".")
+                "Turn on app notifications in Settings, or set these env vars in "
+                "Render: " + ", ".join(missing) + ".")
     return {
         "channel": channel,
         "telegram_token_set": bool(TELEGRAM_BOT_TOKEN),
         "telegram_chat_id_set": bool(TELEGRAM_CHAT_ID),
         "whatsapp_ready": wa_ready,
+        "app_devices": push_devices,
         "hint": hint,
     }

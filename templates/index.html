@@ -1145,6 +1145,13 @@
       <div class="set-row"><label for="set-ri">Rest after isolation lifts (curls, raises, flyes…)</label><input type="number" id="set-ri" min="20" max="600" step="5"> s</div>
       <div class="set-hint">In a superset, the timer waits until you've done the second exercise.</div>
     </div>
+    <div class="set-sec">
+      <h3>🔔 Phone notifications</h3>
+      <div class="set-row"><label for="set-push">Send morning nudge, evening check-in &amp; weekly recap as app notifications</label><input type="checkbox" id="set-push"></div>
+      <button class="wk-do-btn" onclick="enablePushHere()">Enable notifications on this phone</button>
+      <div class="set-hint" id="set-push-state" style="margin-top:6px"></div>
+      <div class="set-hint">iPhone: add the app to your Home Screen first (iOS 16.4+).</div>
+    </div>
     <button class="wk-save" style="margin-top:14px" onclick="saveSettings()">Save settings</button>
     <div class="set-msg" id="set-msg"></div>
   </div>
@@ -4117,6 +4124,28 @@
     document.getElementById('set-auto').checked = appSettings.auto_rest !== false;
     document.getElementById('set-rc').value = appSettings.rest_compound || 120;
     document.getElementById('set-ri').value = appSettings.rest_isolation || 75;
+    document.getElementById('set-push').checked = appSettings.phone_notifications !== false;
+    showPushState();
+  }
+  function showPushState() {
+    const el = document.getElementById('set-push-state');
+    if (!el) return;
+    if (!('Notification' in window) || !('PushManager' in window))
+      el.textContent = 'This browser cannot receive app notifications.';
+    else if (Notification.permission === 'denied')
+      el.textContent = '🚫 Blocked — allow notifications for this site in your browser/phone settings.';
+    else if (Notification.permission === 'granted' && pushSub)
+      el.textContent = '✅ This phone is subscribed.';
+    else el.textContent = 'Not enabled on this phone yet.';
+  }
+  async function enablePushHere() {
+    pushAsked = false;                        // explicit tap: allow the prompt again
+    const sub = await ensurePush();
+    if (sub) {
+      await fetch('/push/subscribe', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ subscription: sub }) }).catch(() => {});
+    }
+    showPushState();
   }
   function closeSettings() { document.getElementById('settings-overlay').classList.remove('open'); }
   async function saveSettings() {
@@ -4126,6 +4155,7 @@
       auto_rest: document.getElementById('set-auto').checked,
       rest_compound: document.getElementById('set-rc').value,
       rest_isolation: document.getElementById('set-ri').value,
+      phone_notifications: document.getElementById('set-push').checked,
     };
     msg.style.color = 'var(--muted)'; msg.textContent = 'Saving…';
     try {
@@ -4312,15 +4342,26 @@
       addRetryBubble("Couldn't reach the server — if the app was idle it may still be waking up.", init);
       return;
     }
+    // Already allowed notifications on this phone? Keep its subscription fresh.
+    if ('Notification' in window && Notification.permission === 'granted') {
+      ensurePush().then(sub => sub && fetch('/push/subscribe', { method: 'POST',
+        headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ subscription: sub }) }).catch(() => {}));
+    }
     if (complete) {
       loadChatHistory();        // populate the Coach tab in the background
-      switchTab('home');        // land on the Today dashboard
+      const want = new URLSearchParams(location.search).get('tab');
+      switchTab(TAB_VIEWS[want] ? want : 'home');   // notification tap -> its tab
     } else {
       switchTab('chat');
       sendMessage("Hi! I'm new here, let's get started.");
     }
   }
 
+  // A tapped notification while the app is open asks us to switch tabs.
+  if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', e => {
+    if (e.data && e.data.openTab && TAB_VIEWS[e.data.openTab]) switchTab(e.data.openTab);
+  });
   window.onload = () => {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     if (!password && !authToken) offerPasskey();

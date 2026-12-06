@@ -144,6 +144,49 @@ def cancel_rest(device_or_sub) -> None:
         t.cancel()
 
 
+def _title_and_body(text: str) -> tuple[str, str]:
+    """First line (emoji/markdown stripped) as the title, the rest as body."""
+    import re
+    lines = [l.strip() for l in (text or "").splitlines() if l.strip()]
+    if not lines:
+        return "CoachxKeshav", ""
+    clean = lambda t: re.sub(r"[*_`#>]", "", t).strip()
+    title = clean(lines[0])[:80]
+    body = clean(" ".join(lines[1:]))
+    if len(body) > 220:
+        body = body[:217].rstrip() + "…"
+    return title, body
+
+
+def broadcast(text: str, tag: str = "coach") -> int:
+    """Send a coach message (nudge/check-in/recap) to every subscribed device.
+    Returns how many devices accepted it."""
+    if not notifications_enabled():
+        return 0
+    title, body = _title_and_body(text)
+    sent = 0
+    for doc in list(_col("push_subs").find()):
+        if send(doc["sub"], doc.get("origin", ""), {"title": title, "body": body,
+                                                    "tag": tag, "url": "/?tab=chat"}):
+            sent += 1
+    return sent
+
+
+def subscriber_count() -> int:
+    try:
+        return len(list(_col("push_subs").find()))
+    except Exception:
+        return 0
+
+
+def notifications_enabled() -> bool:
+    try:
+        from agent_core import load_profile
+        return (load_profile() or {}).get("phone_notifications", True) is not False
+    except Exception:
+        return True
+
+
 def pending_count() -> int:
     with _lock:
         return len(_timers)
