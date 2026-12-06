@@ -78,7 +78,8 @@ def _prescribed_sets() -> dict[str, int]:
 def _sets_in(exercise: dict, prescribed: dict[str, int]) -> int:
     sets = exercise.get("sets")
     if isinstance(sets, list) and sets:
-        return len(sets)
+        # Working sets only: warm-ups don't count toward weekly volume.
+        return sum(1 for s in sets if s.get("type") != "warmup")
     return prescribed.get((exercise.get("name") or "").lower(), 3)
 
 

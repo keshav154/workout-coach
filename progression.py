@@ -88,7 +88,8 @@ def session_volume(session: dict) -> float:
         sets = e.get("sets")
         if isinstance(sets, list) and sets:
             for s in sets:
-                total += _num(s.get("weight")) * _num(s.get("reps"))
+                if s.get("type") != "warmup":
+                    total += _num(s.get("weight")) * _num(s.get("reps"))
         else:
             total += _num(e.get("weight")) * _num(e.get("reps_done"))
     return total
@@ -126,6 +127,8 @@ def _exercise_best_and_volume(e: dict) -> tuple[float, float, float, float]:
     if isinstance(sets, list) and sets:
         best_w, best_r, best_e1, vol = 0.0, 0.0, 0.0, 0.0
         for s in sets:
+            if s.get("type") == "warmup":          # warm-ups aren't training load
+                continue
             w, r = _num(s.get("weight")), _num(s.get("reps"))
             vol += w * r
             e1 = epley_1rm(w, r)

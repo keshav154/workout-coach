@@ -70,6 +70,9 @@ def _client_ip() -> str:
             or request.remote_addr or "?")
 
 
+SET_TYPES = {"warmup", "drop", "amrap", "failure"}
+
+
 def _passkey_token_ok(tok: str) -> bool:
     try:
         from passkeys import token_valid
@@ -1771,10 +1774,14 @@ def log_workout():
             rpe = _clean_rpe(s.get("rpe"))
             if rpe is not None:
                 cs["rpe"] = rpe
+            if s.get("type") in SET_TYPES:
+                cs["type"] = s["type"]
             sets.append(cs)
         item = {"name": e.get("name")}
         if sets:
-            top = max(sets, key=lambda s: (s["weight"], s["reps"]))
+            # Warm-ups never count as the top set (PRs / progression).
+            working = [s for s in sets if s.get("type") != "warmup"] or sets
+            top = max(working, key=lambda s: (s["weight"], s["reps"]))
             item["weight"]    = top["weight"]
             item["reps_done"] = top["reps"]
             item["sets"]      = sets

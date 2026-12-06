@@ -1105,6 +1105,18 @@
     .jr-flat { color: var(--danger); font-weight: 700; }
     .jr-spark { width: 64px; height: 20px; display: block; }
     .jr-coach { margin-top: 10px; font-size: 13px; line-height: 1.5; white-space: pre-wrap; background: var(--card2); padding: 12px; display: none; }
+
+    /* -- Set types -- */
+    .wk-st { flex: 0 0 26px; height: 30px; background: none; border: 1px solid var(--border); color: var(--muted);
+      font-size: 11px; font-weight: 700; cursor: pointer; padding: 0; }
+    .wk-st.on { color: var(--bg); }
+    .wk-st.st-warmup { background: var(--muted); border-color: var(--muted); }
+    .wk-st.st-drop { background: var(--accent2); border-color: var(--accent2); }
+    .wk-st.st-amrap { background: var(--accent3); border-color: var(--accent3); }
+    .wk-st.st-failure { background: var(--danger); border-color: var(--danger); }
+    .wk-set-row.is-warmup { opacity: .6; }
+    .wk-add-drop { background: none; border: 1px dashed var(--border); color: var(--muted); font-size: 11px;
+      padding: 5px 10px; margin: 2px 0 6px; cursor: pointer; }
   </style>
 </head>
 <body>
@@ -2140,6 +2152,7 @@
               <select class="wk-w" data-ex="${i}">${weightOptions(preset)}</select>
               <select class="wk-r" data-ex="${i}">${repOptions()}</select>
               <select class="wk-rpe" data-ex="${i}" title="Rate of perceived exertion">${rpeOptions()}</select>
+              <button type="button" class="wk-st" data-t="" onclick="cycleSetType(this)" title="Set type: tap for warm-up / drop / AMRAP / failure">·</button>
             </div>`;
         }
         const target = ex.scheme ? ex.scheme : `${ex.sets} sets x ${ex.rep_range}`;
@@ -2167,6 +2180,7 @@
           ${hist}
           ${warm}
           ${rows}
+          ${ex.scheme ? '' : `<button type="button" class="wk-add-drop" onclick="addDropSet(${i})">＋ Drop set</button>`}
           <input class="wk-note" data-ex="${i}" maxlength="200" placeholder="Note (optional) — e.g. left shoulder felt tight" />`;
         if (hist) div.querySelector('.wk-ex-name').onclick = () => div.classList.toggle('hist-open');
         wrap.appendChild(div);
@@ -2436,6 +2450,8 @@
         if (!isNaN(w) || !isNaN(r)) {
           const set = { weight: isNaN(w) ? 0 : w, reps: isNaN(r) ? 0 : r };
           if (!isNaN(rpe)) set.rpe = rpe;
+          const st = row.querySelector('.wk-st');
+          if (st && st.dataset.t) set.type = st.dataset.t;
           sets.push(set);
         }
       });
@@ -4110,6 +4126,40 @@
     btn.disabled = false; btn.textContent = '✨ Ask the coach again';
   }
 
+  // ── Set types: warm-up / drop / AMRAP / failure ──
+  const SET_TYPES = [['', '·', 'Normal working set'], ['warmup', 'W', 'Warm-up (not counted)'],
+                     ['drop', 'D', 'Drop set'], ['amrap', 'A', 'AMRAP — as many reps as possible'],
+                     ['failure', 'F', 'Taken to failure']];
+  function setTypeBtn(btn, t) {
+    const def = SET_TYPES.find(x => x[0] === t) || SET_TYPES[0];
+    btn.dataset.t = def[0]; btn.textContent = def[1]; btn.title = def[2];
+    btn.className = 'wk-st' + (def[0] ? ' on st-' + def[0] : '');
+    const row = btn.closest('.wk-set-row');
+    if (row) row.classList.toggle('is-warmup', def[0] === 'warmup');
+  }
+  function cycleSetType(btn) {
+    const i = SET_TYPES.findIndex(x => x[0] === (btn.dataset.t || ''));
+    setTypeBtn(btn, SET_TYPES[(i + 1) % SET_TYPES.length][0]);
+  }
+  function addDropSet(i) {
+    const card = document.querySelectorAll('.wk-ex')[i];
+    if (!card) return;
+    const rows = card.querySelectorAll('.wk-set-row');
+    const last = rows[rows.length - 1];
+    if (!last) return;
+    const row = last.cloneNode(true);
+    row.querySelector('.wk-set-label').textContent = '↳ Drop';
+    // One dumbbell lighter than the set it drops from.
+    const lw = parseFloat(last.querySelector('.wk-w').value);
+    const lighter = DUMBBELLS.filter(d => d < lw);
+    const w = row.querySelector('.wk-w');
+    w.innerHTML = weightOptions(lighter.length ? lighter[lighter.length - 1] : (isNaN(lw) ? null : lw));
+    row.querySelector('.wk-r').value = '';
+    row.querySelector('.wk-rpe').value = '';
+    last.after(row);
+    setTypeBtn(row.querySelector('.wk-st'), 'drop');
+  }
+
   // ── Settings: owned dumbbells + auto rest ──
   function dbChips(vals) {
     document.getElementById('set-db-chips').innerHTML =
@@ -4186,6 +4236,13 @@
       flashRest('→ superset: ' + (next.dataset.name || 'next exercise'));
       return;
     }
+    // Warm-ups and drop sets flow straight into the next set — no rest.
+    const row = sel.closest('.wk-set-row');
+    const t = row && row.querySelector('.wk-st') ? row.querySelector('.wk-st').dataset.t : '';
+    const nextRow = row && row.nextElementSibling;
+    const nextIsDrop = nextRow && nextRow.querySelector && nextRow.querySelector('.wk-st') &&
+                       nextRow.querySelector('.wk-st').dataset.t === 'drop';
+    if (t === 'warmup' || nextIsDrop) { flashRest(t === 'warmup' ? 'warm-up done — no rest needed' : '→ drop set, no rest'); return; }
     const ex = wkExercises[i] || {};
     startRest(ex.rest_s || 90, true);
   });
