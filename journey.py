@@ -170,6 +170,32 @@ def _nutrition(profile: dict, first_date: str, now: date) -> dict:
     return out
 
 
+def _bw_on(date_s: str, entries: list, fallback: float | None) -> float | None:
+    """Body weight on (or most recently before) a date."""
+    prior = [w for d, w in entries if d <= date_s]
+    if prior:
+        return prior[-1]
+    return entries[0][1] if entries else fallback
+
+
+def _relative_strength(r: dict, profile: dict) -> None:
+    """Estimated 1RM per dumbbell as a fraction of body weight, then vs now.
+    During a cut, relative strength can climb even when absolute numbers
+    plateau — that's real progress the raw kg hide."""
+    entries = get_weight_entries(load_memory())
+    try:
+        fallback = float(profile.get("weight_kg") or 0) or None
+    except (TypeError, ValueError):
+        fallback = None
+    for l in r["lifts"]:
+        bw0 = _bw_on(l["first"]["date"], entries, fallback)
+        bw1 = _bw_on(l["latest"]["date"], entries, fallback)
+        if bw0 and bw1:
+            l["rel_start"] = round(l["e1rm_start"] / bw0, 3)
+            l["rel_now"] = round(l["e1rm_now"] / bw1, 3)
+            l["rel_gain_pct"] = round(100 * (l["rel_now"] - l["rel_start"]) / l["rel_start"], 1)                 if l["rel_start"] else None
+
+
 def _highlights(r: dict) -> list[str]:
     h = []
     t = r["training"]
@@ -180,6 +206,14 @@ def _highlights(r: dict) -> list[str]:
         h.append(f"Biggest gain: {top['name']} — estimated 1RM up {top['gain_pct']:+.0f}% "
                  f"({top['first']['weight']:g}kg×{top['first']['reps']} → "
                  f"{top['latest']['weight']:g}kg×{top['latest']['reps']}).")
+        rel = [x for x in r["lifts"] if x.get("rel_gain_pct") is not None]
+        if rel and r["body"].get("change_kg", 0) < 0:
+            better = [x for x in rel if x["rel_gain_pct"] > x["gain_pct"]]
+            if better:
+                b = max(better, key=lambda x: x["rel_gain_pct"])
+                h.append(f"Pound-for-pound you got stronger faster than the kg show: "
+                         f"{b['name']} is {b['rel_gain_pct']:+.0f}% relative to body weight "
+                         f"({b['rel_start']:.2f}× → {b['rel_now']:.2f}× BW per dumbbell).")
         flat = [x["name"] for x in r["lifts"] if x["gain_pct"] <= 0]
         if flat:
             h.append(f"No net progress yet on: {', '.join(flat[:4])}.")
@@ -216,6 +250,7 @@ def journey_report(log: dict | None = None) -> dict:
     r["deloads"] = _deloads()
     r["body"] = _body(profile)
     r["nutrition"] = _nutrition(profile, r["training"]["first_date"], now)
+    _relative_strength(r, profile)
     r["highlights"] = _highlights(r)
     return r
 

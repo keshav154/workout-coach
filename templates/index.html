@@ -4063,7 +4063,8 @@
     const lifts = (r.lifts || []).map(l => {
       const cls = l.gain_pct > 0 ? 'jr-up' : 'jr-flat';
       return `<tr><td>${esc(l.name)}<div class="jr-sub" style="margin:2px 0 0">${esc(l.first.weight)}kg×${esc(l.first.reps)} → ${esc(l.latest.weight)}kg×${esc(l.latest.reps)} · ${esc(l.sessions)} sessions</div></td>
-        <td>${jrSpark(l.trend)}</td><td class="num ${cls}">${l.gain_pct > 0 ? '+' : ''}${Math.round(l.gain_pct)}%</td></tr>`;
+        <td>${jrSpark(l.trend)}</td><td class="num ${cls}">${l.gain_pct > 0 ? '+' : ''}${Math.round(l.gain_pct)}%` +
+        (l.rel_now != null ? `<div class="jr-sub" style="margin:2px 0 0;font-weight:500" title="Estimated 1RM per dumbbell ÷ body weight">${l.rel_now.toFixed(2)}× BW</div>` : '') + `</td></tr>`;
     }).join('');
     const graded = (dl.improved || 0) + (dl.worse || 0);
     box.innerHTML = `

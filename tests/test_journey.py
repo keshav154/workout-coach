@@ -46,7 +46,10 @@ def test_report_numbers(client, db, profile_doc):
     assert r["deloads"]["improved"] == 1 and r["deloads"]["worse"] == 1 and r["deloads"]["pending"] == 1
     assert r["body"]["change_kg"] == -3.5
     assert r["nutrition"]["logged_days"] == 2 and r["nutrition"]["avg_kcal"] == 1900
+    # 97 -> 93.5 kg while the squat went up: relative strength rises faster.
+    assert squat["rel_now"] > squat["rel_start"] and squat["rel_gain_pct"] > squat["gain_pct"]
     hl = " ".join(r["highlights"])
+    assert "Pound-for-pound" in hl
     assert "Goblet Squat" in hl and "1 of 2" in hl and "No net progress yet on: Dumbbell Lateral Raise" in hl
 
 
