@@ -360,3 +360,40 @@ def weekly_summary_data(week_offset: int = 0) -> dict:
         "spending": {"total": round(spend_total),
                      "by_category": sorted(spend_cats.items(), key=lambda x: -x[1])},
     }
+
+
+def build_spend_reminder() -> str | None:
+    """Daily nudge to log spending. Adapts to what's already logged today and
+    shows where the month stands against the budget. None if disabled."""
+    profile = load_profile() or {}
+    if profile.get("spend_reminder", True) is False:
+        return None
+    from expense_core import get_budget, get_expenses, spending_forecast
+    month = get_expenses()
+    today_s = today_iso()
+    todays = [e for e in month if e.get("date") == today_s]
+    spent_today = sum(float(e.get("amount") or 0) for e in todays)
+    total = sum(float(e.get("amount") or 0) for e in month)
+
+    if todays:
+        head = "💸 Anything else you spent today?"
+        line = (f"You've logged Rs {spent_today:,.0f} across {len(todays)} item"
+                f"{'' if len(todays) == 1 else 's'} today. Add anything you missed — "
+                "food, travel, UPI, subscriptions.")
+    else:
+        head = "💸 Log today's spending"
+        line = ("Nothing logged today yet — tap to add what you spent "
+                "(or reply 'spent 250 on lunch' in chat). No spend today? Ignore this.")
+
+    budget_total = sum(float(v or 0) for v in (get_budget() or {}).values())
+    month_line = f"This month: Rs {total:,.0f}"
+    if budget_total:
+        month_line += f" of Rs {budget_total:,.0f} budget ({round(100 * total / budget_total)}%)"
+    try:
+        fc = spending_forecast()
+        proj = fc.get("projected") or fc.get("projected_total")
+        if proj and total:
+            month_line += f" · on pace for Rs {float(proj):,.0f}"
+    except Exception:
+        pass
+    return f"{head}\n{line} {month_line}."

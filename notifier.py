@@ -142,21 +142,21 @@ def send_whatsapp(body: str) -> bool:
         return False
 
 
-def _push(body: str) -> bool:
+def _push(body: str, url: str = "/?tab=chat", tag: str = "coach") -> bool:
     """App notification to every subscribed phone (best-effort)."""
     try:
         from push import broadcast
-        return broadcast(body) > 0
+        return broadcast(body, tag=tag, url=url) > 0
     except Exception as e:
         log.warning(f"Push broadcast failed: {e}")
         return False
 
 
-def notify(body: str) -> bool:
+def notify(body: str, url: str = "/?tab=chat", tag: str = "coach") -> bool:
     """Send a coach message everywhere it can reach you: an app notification
     on every subscribed phone, plus Telegram (or WhatsApp fallback) if set up.
     True if ANY channel delivered it."""
-    pushed = _push(body)
+    pushed = _push(body, url=url, tag=tag)
     if TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID:
         return send_telegram(body) or pushed
     if TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN:

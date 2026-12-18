@@ -155,7 +155,7 @@ def manifest():
 @flask_app.route("/sw.js")
 def service_worker():
     js = """
-const CACHE = 'coachxkeshav-v46';
+const CACHE = 'coachxkeshav-v47';
 // Rest-timer alerts (Web Push) — fire even with the screen locked. Skipped if
 // the app is open and visible, since the page already beeps/vibrates itself.
 self.addEventListener('push', e => {
@@ -175,7 +175,8 @@ self.addEventListener('notificationclick', e => {
   const url = (e.notification.data && e.notification.data.url) || '/';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
     const c = cs.find(x => 'focus' in x);
-    if (c) { c.postMessage({ openTab: new URL(url, self.location.origin).searchParams.get('tab') }); return c.focus(); }
+    const q = new URL(url, self.location.origin).searchParams;
+    if (c) { c.postMessage({ openTab: q.get('tab'), focus: q.get('focus') }); return c.focus(); }
     return self.clients.openWindow(url);
   }));
 });
@@ -2405,6 +2406,25 @@ def cron_plateau():
         log.error(f"Plateau cron failed: {e}", exc_info=True)
         alert_admin(f"Plateau cron failed: {e}")
         return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@flask_app.route("/cron/spend", methods=["GET", "POST"])
+def cron_spend():
+    """Daily reminder to log spending; tapping it opens the Money tab."""
+    if not _cron_authorized():
+        return "forbidden", 403
+    record_event("cron_spend")
+    if not _cron_force() and job_done("cron_spend"):
+        return jsonify({"skipped": "already ran today"})
+    from reports import build_spend_reminder
+    msg = build_spend_reminder()
+    if msg is None:
+        mark_job_done("cron_spend")
+        return jsonify({"sent": False, "reason": "spend reminders are off"})
+    sent = notify(msg, url="/?tab=money&focus=expense", tag="spend")
+    if sent:
+        mark_job_done("cron_spend")
+    return _cron_json({"sent": sent}, {"message": msg})
 
 
 @flask_app.route("/cron/evening", methods=["GET", "POST"])

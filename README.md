@@ -134,7 +134,7 @@ pip install -r requirements.txt
 
 Push to GitHub and connect the repo to Render — `render.yaml` configures the service.
 
-**Built-in scheduler (always-on instance — no cron service needed):** the app schedules its own jobs in local time (`APP_TZ_OFFSET_MIN`): self-heal 04:00, backup 04:15, plateau check 05:00, **morning nudge** (default 07:00), smart alerts 12:30 & 18:00, **weekly recap Sunday 20:00**, **evening check-in** (default 21:00). Morning/evening times are editable in Settings; `/status` shows the next run of each. Missed slots (e.g. during a deploy) catch up within 3 hours; nothing is double-sent. It needs an instance that doesn't sleep — on the free tier (which sleeps), set `BUILTIN_SCHEDULER=0` and use an external cron instead:
+**Built-in scheduler (always-on instance — no cron service needed):** the app schedules its own jobs in local time (`APP_TZ_OFFSET_MIN`): self-heal 04:00, backup 04:15, plateau check 05:00, **morning nudge** (default 07:00), smart alerts 12:30 & 18:00, **spending reminder** (default 20:30 — opens the Money tab; adapts to what you already logged and shows the month vs budget), **weekly recap Sunday 20:00**, **evening check-in** (default 21:00). Morning/spending/evening times (and the spending reminder on/off) are editable in Settings; `/status` shows the next run of each. Missed slots (e.g. during a deploy) catch up within 3 hours; nothing is double-sent. It needs an instance that doesn't sleep — on the free tier (which sleeps), set `BUILTIN_SCHEDULER=0` and use an external cron instead:
 
 Alternatively, point an external cron (e.g. cron-job.org) at:
 

@@ -1232,6 +1232,8 @@
       <div class="set-row"><label for="set-push">Send morning nudge, evening check-in &amp; weekly recap as app notifications</label><input type="checkbox" id="set-push"></div>
       <div class="set-row"><label for="set-mt">Morning workout nudge at</label><input type="time" id="set-mt" style="width:110px;background:var(--bg);border:1px solid var(--border);color:var(--fg);padding:7px"></div>
       <div class="set-row"><label for="set-et">Evening check-in at</label><input type="time" id="set-et" style="width:110px;background:var(--bg);border:1px solid var(--border);color:var(--fg);padding:7px"></div>
+      <div class="set-row"><label for="set-spend">💸 Remind me to log my spending</label><input type="checkbox" id="set-spend"></div>
+      <div class="set-row"><label for="set-st">Spending reminder at</label><input type="time" id="set-st" style="width:110px;background:var(--bg);border:1px solid var(--border);color:var(--fg);padding:7px"></div>
       <div class="set-hint">Smart alerts at 12:30 &amp; 18:00, weekly recap Sunday 20:00. Skipped automatically when there's nothing to say (e.g. you already trained).</div>
       <button class="wk-do-btn" onclick="enablePushHere()">Enable notifications on this phone</button>
       <div class="set-hint" id="set-push-state" style="margin-top:6px"></div>
@@ -4441,6 +4443,8 @@
     document.getElementById('set-push').checked = appSettings.phone_notifications !== false;
     document.getElementById('set-mt').value = appSettings.morning_time || '07:00';
     document.getElementById('set-et').value = appSettings.evening_time || '21:00';
+    document.getElementById('set-spend').checked = appSettings.spend_reminder !== false;
+    document.getElementById('set-st').value = appSettings.spend_time || '20:30';
     showPushState();
   }
   function showPushState() {
@@ -4474,6 +4478,8 @@
       phone_notifications: document.getElementById('set-push').checked,
       morning_time: document.getElementById('set-mt').value || '07:00',
       evening_time: document.getElementById('set-et').value || '21:00',
+      spend_reminder: document.getElementById('set-spend').checked,
+      spend_time: document.getElementById('set-st').value || '20:30',
     };
     msg.style.color = 'var(--muted)'; msg.textContent = 'Saving…';
     try {
@@ -4728,8 +4734,8 @@
     }
     if (complete) {
       loadChatHistory();        // populate the Coach tab in the background
-      const want = new URLSearchParams(location.search).get('tab');
-      switchTab(TAB_VIEWS[want] ? want : 'home');   // notification tap -> its tab
+      const qs = new URLSearchParams(location.search);
+      openFromNotification(qs.get('tab'), qs.get('focus'));
     } else {
       switchTab('chat');
       sendMessage("Hi! I'm new here, let's get started.");
@@ -4738,8 +4744,15 @@
 
   // A tapped notification while the app is open asks us to switch tabs.
   if (navigator.serviceWorker && navigator.serviceWorker.addEventListener) navigator.serviceWorker.addEventListener('message', e => {
-    if (e.data && e.data.openTab && TAB_VIEWS[e.data.openTab]) switchTab(e.data.openTab);
+    if (e.data && e.data.openTab) openFromNotification(e.data.openTab, e.data.focus);
   });
+  function openFromNotification(tab, focus) {
+    switchTab(TAB_VIEWS[tab] ? tab : 'home');
+    if (focus === 'expense') setTimeout(() => {
+      const el = document.getElementById('mo-amt');
+      if (el) { el.scrollIntoView({ block: 'center' }); el.focus(); }
+    }, 400);
+  }
   window.onload = () => {
     if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
     if (!password && !authToken) offerPasskey();

@@ -36,7 +36,7 @@ CATCH_UP = timedelta(hours=3)      # run a missed slot if we're at most this lat
 LEASE_S = 120
 RETRY_S = 600                      # failed slot: retry after 10 min (within CATCH_UP)
 
-DEFAULT_TIMES = {"morning_time": "07:00", "evening_time": "21:00"}
+DEFAULT_TIMES = {"morning_time": "07:00", "evening_time": "21:00", "spend_time": "20:30"}
 
 _started = False
 _start_lock = threading.Lock()
@@ -69,6 +69,7 @@ def schedule(settings: dict | None = None) -> list[dict]:
             settings = {}
     mh, mm = _hm(settings.get("morning_time"), DEFAULT_TIMES["morning_time"])
     eh, em = _hm(settings.get("evening_time"), DEFAULT_TIMES["evening_time"])
+    sh, sm = _hm(settings.get("spend_time"), DEFAULT_TIMES["spend_time"])
     return [
         {"name": "selfheal", "path": "/cron/selfheal", "at": (4, 0), "weekday": None},
         {"name": "backup",   "path": "/cron/backup",   "at": (4, 15), "weekday": None},
@@ -78,7 +79,8 @@ def schedule(settings: dict | None = None) -> list[dict]:
         {"name": "check-pm", "path": "/cron/check",    "at": (18, 0), "weekday": None},
         {"name": "weekly",   "path": "/cron/weekly",   "at": (20, 0), "weekday": 6},   # Sunday
         {"name": "evening",  "path": "/cron/evening",  "at": (eh, em), "weekday": None},
-    ]
+    ] + ([{"name": "spend", "path": "/cron/spend", "at": (sh, sm), "weekday": None}]
+         if settings.get("spend_reminder", True) is not False else [])
 
 
 def _slot_key(slot: dict, now: datetime) -> str:
