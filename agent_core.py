@@ -42,12 +42,56 @@ def _col(name: str):
     return _db()[name]
 
 # ── User profile (MongoDB) ────────────────────────────────────────────────────
+def _req_cache() -> dict | None:
+    """Per-request memo (Flask `g`), or None outside a request. One page load
+    used to read the profile ~11 times (each a network round-trip to Atlas)."""
+    try:
+        from flask import g, has_request_context
+        if has_request_context():
+            if not hasattr(g, "_coach_cache"):
+                g._coach_cache = {}
+            return g._coach_cache
+    except Exception:
+        pass
+    return None
+
+
+def req_memo(key: str, loader):
+    """Compute `loader()` once per request (outside a request: every call)."""
+    cache = _req_cache()
+    if cache is None:
+        return loader()
+    if key not in cache:
+        cache[key] = loader()
+    return cache[key]
+
+
+def req_forget(*keys: str) -> None:
+    cache = _req_cache()
+    if cache is not None:
+        for k in keys:
+            cache.pop(k, None)
+
+
+def invalidate_profile_cache() -> None:
+    cache = _req_cache()
+    if cache is not None:
+        cache.pop("profile", None)
+
+
 def load_profile() -> dict | None:
+    cache = _req_cache()
+    if cache is not None and "profile" in cache:
+        doc = cache["profile"]
+        return copy.deepcopy(doc) if doc is not None else None
     doc = _col("profile").find_one({"_id": "user"})
     if doc:
         doc.pop("_id", None)
-        return doc
-    return None
+    else:
+        doc = None
+    if cache is not None:
+        cache["profile"] = copy.deepcopy(doc) if doc is not None else None
+    return doc
 
 def save_profile(profile: dict) -> None:
     _col("profile").update_one(
@@ -55,6 +99,9 @@ def save_profile(profile: dict) -> None:
         {"$set": profile},
         upsert=True,
     )
+    cache = _req_cache()
+    if cache is not None:
+        cache.pop("profile", None)          # next read sees the write
 
 def seed_default_habit() -> None:
     """Called once, right after onboarding completes. Logging meals is the
@@ -218,10 +265,12 @@ DAY_IDS = ["A", "B", "C", "D", "E", "F", "G"]     # up to a 7-day custom program
 def get_program() -> dict:
     """The active program: the user's custom one if saved, else the default.
     Shape matches DEFAULT_PROGRAM: {day_id: {name, focus, warmup, exercises}}."""
-    try:
-        doc = _col("program").find_one({"_id": "active"})
-    except Exception:
-        doc = None
+    def _load():
+        try:
+            return _col("program").find_one({"_id": "active"})
+        except Exception:
+            return None
+    doc = req_memo("program_doc", _load)
     days = (doc or {}).get("days")
     if isinstance(days, list) and days:
         prog = {}
@@ -282,11 +331,13 @@ def save_program(days: list[dict]) -> tuple[bool, str]:
             "exercises": exs,
         })
     _col("program").update_one({"_id": "active"}, {"$set": {"days": cleaned}}, upsert=True)
+    req_forget("program_doc")
     return True, "saved"
 
 
 def reset_program() -> None:
     _col("program").delete_one({"_id": "active"})
+    req_forget("program_doc")
 
 
 def exercise_library() -> list[str]:
@@ -630,15 +681,19 @@ def mark_rest_day(date_str: str | None = None) -> str:
     """Record a deliberate rest day. Returns the date marked."""
     d = date_str or today_iso()
     _col("rest_days").update_one({"_id": d}, {"$set": {"date": d}}, upsert=True)
+    req_forget("rest_days")
     return d
 
 
 def unmark_rest_day(date_str: str | None = None) -> None:
     _col("rest_days").delete_one({"_id": date_str or today_iso()})
+    req_forget("rest_days")
 
 
 def is_rest_day(date_str: str | None = None) -> bool:
-    return _col("rest_days").find_one({"_id": date_str or today_iso()}) is not None
+    # One query per request for the whole (small) set, instead of one per day.
+    days = req_memo("rest_days", lambda: {str(d.get("_id")) for d in _col("rest_days").find()})
+    return (date_str or today_iso()) in days
 
 
 def get_consecutive_workout_days(log: dict) -> int:

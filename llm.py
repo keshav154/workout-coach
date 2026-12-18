@@ -138,7 +138,14 @@ def chat(messages: list, temperature: float = 0.7, think: bool = False) -> str:
     """Call the LLM and return the text content (never None). Pass think=True
     for decisions worth slower, deeper reasoning (weights/reps, tuning)."""
     resp = _create(messages=messages, temperature=temperature, think=think)
-    return _clean(resp.choices[0].message.content)
+    text = _clean(resp.choices[0].message.content)
+    if think and not text:
+        # Reasoning models can spend the whole budget thinking and return no
+        # answer; a fast retry beats an empty result (and endless re-tries).
+        log.warning("chat: deep-reasoning call returned empty content; retrying fast")
+        resp = _create(messages=messages, temperature=temperature, think=False)
+        text = _clean(resp.choices[0].message.content)
+    return text
 
 
 def _record_tool_usage(used_tools: bool, tool_names: list[str], steps: int) -> None:

@@ -93,3 +93,21 @@ def test_non_reasoning_models_get_no_extra_params(monkeypatch):
     assert old == {"extra_body": {"chat_template_kwargs": {"enable_thinking": False}}}
     assert llm._reasoning_params("qwen/qwen3.8-27b", True) == {}
     assert llm._reasoning_params("openai/gpt-oss-120b", True)["extra_body"]["reasoning_effort"] == "high"
+
+
+def test_empty_deep_answer_retries_fast(monkeypatch):
+    import llm
+    efforts = []
+
+    def create(model, **kw):
+        eff = kw.get("extra_body", {}).get("reasoning_effort")
+        efforts.append(eff)
+        msg = SimpleNamespace(content="" if eff == "high" else "fast answer", tool_calls=None)
+        return SimpleNamespace(choices=[SimpleNamespace(message=msg)])
+    fake = SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create)))
+    monkeypatch.setattr(llm, "_client", fake)
+    monkeypatch.setattr(llm, "_IS_NIM", True)
+    monkeypatch.setattr(llm, "LLM_THINKING", "auto")
+    monkeypatch.setattr(llm, "MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b")
+    assert llm.chat([], think=True) == "fast answer"
+    assert efforts == ["high", "none"]

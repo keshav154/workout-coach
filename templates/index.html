@@ -1930,19 +1930,28 @@
     loadCoachLearning();
   }
 
-  async function loadBriefing(force) {
+  // Today's read is generated in the background (deep reasoning is slow);
+  // show a placeholder and check back a few times instead of blocking.
+  let briefPoll = null;
+  async function loadBriefing(force, attempt = 0) {
     const wrap = document.getElementById('dash-brief');
     const txt = document.getElementById('dash-brief-text');
     if (!wrap || !txt) return;
-    if (force) txt.textContent = 'Reading your week…';
+    clearTimeout(briefPoll);
+    if (force) { wrap.style.display = 'block'; txt.textContent = 'Reading your week…'; }
     let d;
     try {
-      d = await (await fetch('/briefing' + (force ? '?refresh=1' : ''),
+      d = await (await fetch('/briefing' + (force && attempt === 0 ? '?refresh=1' : ''),
         { headers: authHeaders() })).json();
     } catch { if (!force) wrap.style.display = 'none'; return; }
-    if (!d || !d.text) { if (!force) wrap.style.display = 'none'; return; }
-    wrap.style.display = 'block';
-    txt.textContent = d.text;
+    if (d && d.text) { wrap.style.display = 'block'; txt.textContent = d.text; return; }
+    if (d && d.pending && attempt < 8) {
+      wrap.style.display = 'block';
+      txt.textContent = 'Coach is writing today’s read…';
+      briefPoll = setTimeout(() => loadBriefing(false, attempt + 1), 15000);
+      return;
+    }
+    wrap.style.display = 'none';
   }
 
   async function refreshBriefing(btn) {

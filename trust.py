@@ -127,6 +127,8 @@ def undo_last() -> str:
         if ref.get("prev_kg"):
             _col("profile").update_one({"_id": "user"},
                                        {"$set": {"weight_kg": ref["prev_kg"]}})
+            from agent_core import invalidate_profile_cache
+            invalidate_profile_cache()
     else:
         return f"The last action ({kind}) can't be undone automatically."
 

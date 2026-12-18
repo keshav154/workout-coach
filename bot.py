@@ -1263,9 +1263,10 @@ def muscle_volume_view():
 @require_auth
 def briefing_view():
     """Daily cross-domain briefing (cached per day; ?refresh=1 regenerates)."""
-    from insights import generate_briefing
+    # Never generate inline: a deep-reasoning call takes up to ~100 s.
+    from insights import briefing_status
     force = request.args.get("refresh") in ("1", "true", "yes")
-    return jsonify(generate_briefing(force=force))
+    return jsonify(briefing_status(force=force))
 
 
 @flask_app.route("/maintenance")
@@ -1979,6 +1980,8 @@ def profile_status():
 def reset_profile():
     from agent_core import _col
     _col("profile").delete_one({"_id": "user"})
+    from agent_core import invalidate_profile_cache
+    invalidate_profile_cache()
     reset_history("web")
     reset_history("telegram")
     reset_history("discord")

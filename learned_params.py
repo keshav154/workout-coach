@@ -98,7 +98,8 @@ def get_param(key: str):
     if spec is None:
         raise KeyError(f"unknown learned param: {key}")
     try:
-        doc = _col("learned_params").find_one({"_id": key})
+        from agent_core import req_memo
+        doc = req_memo(f"lp:{key}", lambda: _col("learned_params").find_one({"_id": key}))
     except Exception:
         # Store unreachable (no DB in a pure-formula context) — the hardcoded
         # default is always the safe floor, so degrade to it silently.
@@ -127,12 +128,16 @@ def set_param(key: str, value, reason: str = "") -> dict | None:
     rec = {"_id": key, "value": clamped, "reason": (reason or "")[:300],
            "prev": prev, "updated": today_iso()}
     _col("learned_params").update_one({"_id": key}, {"$set": rec}, upsert=True)
+    from agent_core import req_forget
+    req_forget(f"lp:{key}")
     return rec
 
 
 def reset_param(key: str) -> bool:
     """Undo a learned value, reverting `key` to its hardcoded default."""
     _col("learned_params").delete_one({"_id": key})
+    from agent_core import req_forget
+    req_forget(f"lp:{key}")
     return True
 
 

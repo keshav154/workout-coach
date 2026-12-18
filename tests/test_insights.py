@@ -54,5 +54,49 @@ def test_endpoint(client, db, profile_doc, monkeypatch):
     _seed(db, profile_doc)
     import llm
     monkeypatch.setattr(llm, "chat", lambda *a, **k: "your read for today")
+    import time
     r = client.get("/briefing").get_json()
-    assert r["text"] == "your read for today"
+    assert r.get("pending") is True and r["text"] == ""         # never blocks the request
+    for _ in range(50):
+        r = client.get("/briefing").get_json()
+        if r["text"]:
+            break
+        time.sleep(0.05)
+    assert r["text"] == "your read for today" and r["cached"] is True
+
+
+def test_failed_briefing_is_not_retried_every_visit(client, db, profile_doc, monkeypatch):
+    """Regression: an empty/failed generation used to rerun a ~100 s deep
+    call on every Home visit, freezing the app."""
+    import time
+    import llm
+    _seed(db, profile_doc)
+    calls = []
+    monkeypatch.setattr(llm, "chat", lambda *a, **k: calls.append(1) or "")
+    client.get("/briefing")
+    for _ in range(50):
+        if client.get("/briefing").get_json().get("unavailable"):
+            break
+        time.sleep(0.05)
+    for _ in range(5):
+        assert client.get("/briefing").get_json().get("unavailable") is True
+    assert len(calls) == 1                                       # cooled down, not retried
+
+
+def test_only_one_generation_at_a_time(db, profile_doc, monkeypatch):
+    import threading
+    import insights
+    import llm
+    _seed(db, profile_doc)
+    gate = threading.Event()
+    calls = []
+    monkeypatch.setattr(llm, "chat", lambda *a, **k: calls.append(1) or gate.wait(2) and "ok")
+    assert insights.briefing_status()["pending"] is True
+    assert insights.briefing_status()["pending"] is True         # second visit doesn't start another
+    gate.set()
+    import time
+    for _ in range(50):
+        if not insights._brief_running:
+            break
+        time.sleep(0.05)
+    assert len(calls) == 1

@@ -80,6 +80,50 @@ def gather_signals() -> str:
     return "\n".join(lines)
 
 
+import threading as _threading
+import time as _time
+
+_brief_lock = _threading.Lock()
+_brief_running = False
+FAIL_COOLDOWN_S = 30 * 60
+
+
+def briefing_status(force: bool = False) -> dict:
+    """Non-blocking read for the Home tab: today's cached briefing, or start
+    generating it in the background and report {pending: True}. A failed
+    generation isn't retried for FAIL_COOLDOWN_S — previously every Home
+    visit re-ran a ~100 s deep-reasoning call, blocking the whole app."""
+    global _brief_running
+    date = today_iso()
+    doc = _col("briefings").find_one({"_id": date}) or {}
+    if doc.get("text") and not force:
+        return {"date": date, "text": doc["text"], "cached": True}
+    failed_at = float(doc.get("failed_at") or 0)
+    if not force and _time.time() - failed_at < FAIL_COOLDOWN_S:
+        return {"date": date, "text": "", "cached": False, "unavailable": True}
+    with _brief_lock:
+        if _brief_running:
+            return {"date": date, "text": "", "pending": True}
+        _brief_running = True
+
+    def _work():
+        global _brief_running
+        try:
+            r = generate_briefing(force=True)
+            if not r.get("text"):
+                _col("briefings").update_one({"_id": date}, {"$set": {"failed_at": _time.time()}},
+                                             upsert=True)
+        except Exception as e:
+            log.error(f"background briefing failed: {e}")
+            _col("briefings").update_one({"_id": date}, {"$set": {"failed_at": _time.time()}},
+                                         upsert=True)
+        finally:
+            with _brief_lock:
+                _brief_running = False
+    _threading.Thread(target=_work, daemon=True, name="briefing").start()
+    return {"date": date, "text": "", "pending": True}
+
+
 def generate_briefing(force: bool = False) -> dict:
     """Today's cross-domain briefing, cached per day. Returns
     {date, text, cached}. Set force=True to regenerate."""
