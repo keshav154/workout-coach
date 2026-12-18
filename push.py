@@ -82,8 +82,19 @@ def save_subscription(sub: dict, origin: str) -> bool:
     return True
 
 
-def send(sub: dict, origin: str, payload: dict) -> bool:
-    """Deliver one push. Drops the subscription if the push service says it's gone."""
+# How long the push service should keep trying to deliver, per kind. A rest
+# alert is useless a minute late; a morning nudge is still useful hours later.
+TTL_REST = 60
+TTL_COACH = 6 * 3600
+
+
+def send(sub: dict, origin: str, payload: dict, ttl: int = TTL_COACH,
+         urgency: str = "high") -> bool:
+    """Deliver one push. Drops the subscription if the push service says it's gone.
+
+    Urgency matters: without it the push service treats the message as
+    'normal' priority, and Android Doze / iOS hold normal-priority pushes
+    while the phone is idle — they only showed up once the app was opened."""
     try:
         from py_vapid import Vapid01
         from pywebpush import WebPushException, webpush
@@ -97,7 +108,7 @@ def send(sub: dict, origin: str, payload: dict) -> bool:
         webpush(subscription_info=sub, data=json.dumps(payload),
                 vapid_private_key=vapid,
                 vapid_claims={"sub": origin.rstrip("/") or "https://localhost"},
-                ttl=120, timeout=10)
+                ttl=ttl, timeout=10, headers={"Urgency": urgency})
         return True
     except WebPushException as e:
         status = getattr(getattr(e, "response", None), "status_code", None)
@@ -118,7 +129,7 @@ def _fire(device: str) -> None:
             "title": "Rest over — GO! 💪",
             "body": "Time for your next set.",
             "tag": "rest-timer",
-        })
+        }, ttl=TTL_REST, urgency="high")
 
 
 def schedule_rest(sub: dict, origin: str, seconds: float) -> bool:
@@ -167,7 +178,8 @@ def broadcast(text: str, tag: str = "coach") -> int:
     sent = 0
     for doc in list(_col("push_subs").find()):
         if send(doc["sub"], doc.get("origin", ""), {"title": title, "body": body,
-                                                    "tag": tag, "url": "/?tab=chat"}):
+                                                    "tag": tag, "url": "/?tab=chat"},
+                ttl=TTL_COACH, urgency="high"):
             sent += 1
     return sent
 

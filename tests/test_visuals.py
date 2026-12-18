@@ -32,7 +32,8 @@ def test_stats_heatmap_and_deltas(client, db, profile_doc):
             {"name": "Squat", "weight": 20, "reps_done": 10,
              "sets": [{"weight": 20, "reps": 10}]}]}]}
     d = client.get("/stats").get_json()
-    assert len(d["heatmap"]) == 35
+    # At least 5 weeks, Monday-aligned (so 35-41 days depending on weekday).
+    assert 35 <= len(d["heatmap"]) <= 41 and d["heatmap"][0]["dow"] == 0
     last = d["heatmap"][-1]
     assert last["date"] == today.isoformat() and last["volume"] == 200
     assert "dow" in last and 0 <= last["dow"] <= 6

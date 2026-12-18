@@ -185,7 +185,7 @@ def test_vapid_keys_generated_once_and_persisted(db, monkeypatch):
 def test_rest_push_schedules_and_cancels(client, db, monkeypatch):
     import push
     fired = []
-    monkeypatch.setattr(push, "send", lambda sub, origin, payload: fired.append(payload) or True)
+    monkeypatch.setattr(push, "send", lambda sub, origin, payload, **kw: fired.append(payload) or True)
     r = client.post("/push/rest", json={"seconds": 60, "subscription": _SUB})
     assert r.status_code == 200 and push.pending_count() == 1
     client.post("/push/cancel", json={"subscription": _SUB})
@@ -237,7 +237,7 @@ def test_notify_broadcasts_to_subscribed_phones(db, profile_doc, monkeypatch):
     db["profile"].docs["user"] = dict(profile_doc)
     push.save_subscription(_SUB, "https://app.example")
     got = []
-    monkeypatch.setattr(push, "send", lambda sub, origin, payload: got.append(payload) or True)
+    monkeypatch.setattr(push, "send", lambda sub, origin, payload, **kw: got.append(payload) or True)
     monkeypatch.setattr(notifier, "TELEGRAM_BOT_TOKEN", "")
     monkeypatch.setattr(notifier, "TWILIO_ACCOUNT_SID", "")
     assert notifier.notify("☀️ *Morning, K!*\nDay B today — Pull. Protein target 180g.") is True
@@ -252,7 +252,7 @@ def test_phone_notifications_can_be_turned_off(client, db, profile_doc, monkeypa
     db["profile"].docs["user"] = dict(profile_doc)
     push.save_subscription(_SUB, "https://app.example")
     got = []
-    monkeypatch.setattr(push, "send", lambda *a: got.append(a) or True)
+    monkeypatch.setattr(push, "send", lambda *a, **kw: got.append(a) or True)
     monkeypatch.setattr(notifier, "TELEGRAM_BOT_TOKEN", "")
     monkeypatch.setattr(notifier, "TWILIO_ACCOUNT_SID", "")
     client.post("/settings", json={"phone_notifications": False})
@@ -278,3 +278,18 @@ def test_builder_library_includes_home_demo_exercises(client, db, monkeypatch):
     assert "Barbell Bench Press - Medium Grip" not in lib        # no barbell
     # A name picked from the library gets its exact demo, no fuzzy guess.
     assert exercise_db.find_demo("Zottman Curl", rows)["name"] == "Zottman Curl"
+
+
+def test_pushes_are_sent_high_urgency_with_sensible_ttl(db, monkeypatch):
+    """Regression: no Urgency header => 'normal' priority => Android Doze/iOS
+    held notifications until the app was opened."""
+    import pywebpush
+    import push
+    calls = []
+    monkeypatch.setattr(pywebpush, "webpush", lambda **kw: calls.append(kw))
+    push.save_subscription(_SUB, "https://app.example")
+    push.send(_SUB, "https://app.example", {"title": "t"}, ttl=push.TTL_REST)
+    push.broadcast("Morning! Day B today")
+    rest, coach = calls
+    assert rest["headers"]["Urgency"] == "high" and rest["ttl"] == 60
+    assert coach["headers"]["Urgency"] == "high" and coach["ttl"] == 6 * 3600
