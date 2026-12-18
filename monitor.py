@@ -187,8 +187,10 @@ def get_status() -> str:
                       ("cron_backup", "Backup"),
                       ("cron_selfheal", "Self-heal"),
                       ("cron_plateau", "Plateau check"),
-                      ("cron_evening", "Evening check-in")]:
+                      ("cron_evening", "Evening check-in"),
+                      ("cron_spend", "Spending reminder")]:
         lines.append(f"  {label}: {get_event(ev) or 'never'}")
+    lines.append(f"  Last SUCCESSFUL backup: {get_event('backup_ok') or 'never ⚠️'}")
     return "\n".join(lines)
 
 
