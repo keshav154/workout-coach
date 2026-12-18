@@ -40,6 +40,11 @@ from monitor import (alert_admin, clear_notify_failure, get_status, job_done,
 from trust import export_all
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
+try:
+    import errors as _errors
+    _errors.install()               # ERROR logs -> Mongo, surfaced in /status + daily digest
+except Exception:
+    pass
 log = logging.getLogger(__name__)
 
 # ── Config ────────────────────────────────────────────────────────────────────
@@ -2133,6 +2138,14 @@ def status_route():
 @flask_app.errorhandler(500)
 def on_500(e):
     try:
+        import traceback
+        from errors import record
+        orig = getattr(e, "original_exception", None) or e
+        record(f"500 on {request.method} {request.path}: {orig}", "flask",
+               "".join(traceback.format_exception(type(orig), orig, orig.__traceback__)))
+    except Exception:
+        pass
+    try:
         alert_admin(f"500 on {request.method} {request.path}: {e}")
     except Exception:
         pass
@@ -2333,8 +2346,19 @@ def cron_check():
     outage = ai_outage_message(ai)
     if outage:
         notify(outage)
+    # Once-a-day digest of new app errors (only from the midday run).
+    try:
+        from errors import daily_digest
+        from agent_core import today as _t
+        if not job_done("error_digest"):
+            dig = daily_digest()
+            if dig:
+                mark_job_done("error_digest")
+                notify(dig)
+    except Exception as e:
+        log.warning(f"error digest failed: {e}")
     if not ai["ok"]:
-        log.error(f"AI self-check failed: {ai['error']}")
+        log.warning(f"AI self-check failed: {ai['error']}")  # has its own alert
     return _cron_json({"sent": len(msgs), "ai_ok": ai["ok"]}, {"alerts": msgs, "ai": ai})
 
 

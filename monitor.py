@@ -191,6 +191,15 @@ def get_status() -> str:
                       ("cron_spend", "Spending reminder")]:
         lines.append(f"  {label}: {get_event(ev) or 'never'}")
     lines.append(f"  Last SUCCESSFUL backup: {get_event('backup_ok') or 'never ⚠️'}")
+    try:
+        from errors import recent
+        errs = recent(24, limit=5)
+        lines.append("")
+        lines.append(f"Errors (last 24 h): {sum(int(e['count']) for e in errs) if errs else 'none ✅'}")
+        for e in errs:
+            lines.append(f"  ×{e['count']} {e['message'][:140]}  [{e['where']}, {e['last']}]")
+    except Exception as e:
+        lines.append(f"Errors: unknown ({e})")
     return "\n".join(lines)
 
 
