@@ -2343,15 +2343,41 @@ def cron_backup():
     if not _cron_force() and job_done("cron_backup"):
         return jsonify({"skipped": "already ran today",
                         "hint": "add ?force=1 to re-send for testing"})
+    import gzip
     from datetime import datetime, timezone
+    from notifier import TELEGRAM_BOT_TOKEN as _TG_TOKEN, TELEGRAM_CHAT_ID as _TG_CHAT
     try:
         dump = export_all()
-        fname = f"coachx_backup_{datetime.now(timezone.utc).strftime('%Y%m%d')}.json"
-        sent = send_telegram_document(dump, fname, caption="CoachxKeshav weekly backup")
+        raw = dump.encode("utf-8")
+        packed = gzip.compress(raw, compresslevel=9)     # ~10x smaller; restore reads .gz
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
+        fname = f"coachx_backup_{stamp}.json.gz"
+        import json as _json
+        data = _json.loads(dump)
+        n_sessions = sum(len(d.get("sessions", [])) for d in data.get("workout_log", []))
+        caption = (f"CoachxKeshav daily backup {stamp} — {n_sessions} sessions, "
+                   f"{len(data.get('meals', []))} meals, {len(data.get('expenses', []))} expenses. "
+                   f"Restore: python restore_backup.py {fname}")
+        if not (_TG_TOKEN and _TG_CHAT):
+            reason = "Telegram isn't configured (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID)"
+            sent = False
+        else:
+            sent = send_telegram_document(packed, fname, caption=caption)
+            reason = "" if sent else "Telegram rejected or timed out the upload"
         if sent:
             mark_job_done("cron_backup")
-        log.info(f"Backup cron: {'sent' if sent else 'failed'} ({len(dump)} bytes)")
-        return jsonify({"sent": sent, "bytes": len(dump)})
+            record_event("backup_ok")
+            log.info(f"Backup cron: sent {fname} ({len(packed)} bytes gz, {len(raw)} raw)")
+            return jsonify({"sent": True, "bytes": len(packed), "raw_bytes": len(raw)})
+        # Not sent: 502 so the scheduler retries (within its catch-up window),
+        # and tell the user once a day instead of failing silently.
+        log.error(f"Backup cron: NOT sent — {reason}")
+        if not job_done("backup_fail_alert"):
+            mark_job_done("backup_fail_alert")
+            notify("⚠️ Last night's backup failed\n"
+                   f"{reason}. Your data isn't backed up — use menu → Download full backup "
+                   "for now, and check /status.")
+        return jsonify({"sent": False, "error": reason}), 502
     except Exception as e:
         log.error(f"Backup cron failed: {e}", exc_info=True)
         alert_admin(f"Backup failed: {e}")

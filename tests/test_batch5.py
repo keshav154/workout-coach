@@ -22,6 +22,9 @@ def test_cron_daily_dedupes_across_retries(client, db, profile_doc, monkeypatch)
 
 def test_cron_backup_dedupes(client, db, monkeypatch):
     import bot
+    import notifier
+    monkeypatch.setattr(notifier, "TELEGRAM_BOT_TOKEN", "t")
+    monkeypatch.setattr(notifier, "TELEGRAM_CHAT_ID", "c")
     monkeypatch.setattr(bot, "send_telegram_document", lambda *a, **k: True)
     r1 = client.get("/cron/backup").get_json()
     r2 = client.get("/cron/backup").get_json()

@@ -6,7 +6,8 @@ DESTRUCTIVE: every collection present in the backup file is dropped and
 replaced with the backup's contents. Collections not in the file are untouched.
 
 Usage:
-    MONGODB_URI='mongodb+srv://...' python restore_backup.py coachx_backup_20260812.json
+    MONGODB_URI='mongodb+srv://...' python restore_backup.py coachx_backup_20261219.json.gz
+    (older uncompressed .json backups work too)
     (add --yes to skip the confirmation prompt)
 """
 
@@ -39,8 +40,13 @@ def main() -> None:
         print("Set MONGODB_URI to the target database first.")
         sys.exit(1)
 
-    with open(paths[0]) as f:
-        dump = json.load(f)
+    if paths[0].endswith(".gz"):             # backups are gzip-compressed since Dec 2026
+        import gzip
+        with gzip.open(paths[0], "rt", encoding="utf-8") as f:
+            dump = json.load(f)
+    else:
+        with open(paths[0], encoding="utf-8") as f:
+            dump = json.load(f)
     collections = {k: v for k, v in dump.items()
                    if not k.startswith("_") and isinstance(v, list)}
     if not collections:

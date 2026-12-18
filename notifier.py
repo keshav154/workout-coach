@@ -104,20 +104,25 @@ def send_telegram_document(content, filename: str, caption: str = "", chat_id: s
         log.warning("Telegram not configured; cannot send document.")
         return False
     url = TG_API.format(token=TELEGRAM_BOT_TOKEN, method="sendDocument")
-    try:
-        r = requests.post(
-            url,
-            data={"chat_id": chat_id, "caption": caption[:1000]},
-            files={"document": (filename, content)},
-            timeout=30,
-        )
-        if r.status_code != 200:
-            log.error(f"Telegram sendDocument failed {r.status_code}: {r.text[:200]}")
-            return False
-        return True
-    except Exception as e:
-        log.error(f"Telegram sendDocument error: {e}", exc_info=True)
-        return False
+    last_err = ""
+    for attempt in range(3):                       # transient network errors happen
+        try:
+            r = requests.post(
+                url,
+                data={"chat_id": chat_id, "caption": caption[:1000]},
+                files={"document": (filename, content)},
+                timeout=90,
+            )
+            if r.status_code == 200:
+                return True
+            last_err = f"{r.status_code}: {r.text[:200]}"
+            if r.status_code < 500 and r.status_code != 429:
+                break                              # bad token/chat id: retrying won't help
+        except Exception as e:
+            last_err = str(e)
+        time.sleep(2 * (attempt + 1))
+    log.error(f"Telegram sendDocument failed: {last_err}")
+    return False
 
 
 def send_whatsapp(body: str) -> bool:
