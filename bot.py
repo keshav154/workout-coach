@@ -160,7 +160,7 @@ def manifest():
 @flask_app.route("/sw.js")
 def service_worker():
     js = """
-const CACHE = 'coachxkeshav-v47';
+const CACHE = 'coachxkeshav-v48';
 // Rest-timer alerts (Web Push) — fire even with the screen locked. Skipped if
 // the app is open and visible, since the page already beeps/vibrates itself.
 self.addEventListener('push', e => {
@@ -171,13 +171,24 @@ self.addEventListener('push', e => {
     return self.registration.showNotification(d.title || 'Rest over — GO!', {
       body: d.body || 'Time for your next set.', tag: d.tag || 'rest-timer',
       renotify: true, requireInteraction: false, vibrate: [300, 120, 300, 120, 300],
-      icon: '/icon.svg', badge: '/icon.svg', data: { url: d.url || '/' },
+      icon: '/icon.svg', badge: '/icon.svg', actions: d.actions || [],
+      data: { url: d.url || '/', token: d.act_token || '' },
     });
   }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = (e.notification.data && e.notification.data.url) || '/';
+  const data = e.notification.data || {};
+  // Button taps that act server-side (no app needed): signed one-day token.
+  if (e.action && e.action !== 'open' && data.token) {
+    e.waitUntil(fetch('/notify/action', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token: data.token, action: e.action }) })
+      .then(r => r.json()).catch(() => ({ ok: false, message: 'No connection — try in the app' }))
+      .then(r => self.registration.showNotification(r.ok ? '✓ ' + r.message : 'Couldn\u2019t do that', {
+        body: r.ok ? '' : (r.message || ''), tag: 'action-ack', icon: '/icon.svg', silent: true })));
+    return;
+  }
+  const url = data.url || '/';
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
     const c = cs.find(x => 'focus' in x);
     const q = new URL(url, self.location.origin).searchParams;
@@ -1657,6 +1668,15 @@ def log_meal_route():
     return jsonify({"ok": True, "totals": today_totals()})
 
 
+# ── Notification buttons (signed token, no password) ─────────────────────────
+@flask_app.route("/notify/action", methods=["POST"])
+def notify_action():
+    from actions import handle
+    d = request.get_json(silent=True) or {}
+    ok, msg = handle(str(d.get("token") or ""), str(d.get("action") or ""))
+    return jsonify({"ok": ok, "message": msg}), (200 if ok else 400)
+
+
 # ── Video form check ─────────────────────────────────────────────────────────
 @flask_app.route("/form_check", methods=["POST"])
 @require_auth
@@ -2233,7 +2253,8 @@ def cron_daily():
     # opens (cached per day — only the first call does LLM work).
     try:
         from insights import generate_briefing
-        generate_briefing()
+        from insights import briefing_status
+        briefing_status()             # background — don't delay the nudge ~100 s
     except Exception as e:
         log.error(f"Daily briefing pre-gen failed: {e}")
     # Multiple scheduled attempts per day are expected (first ping wakes the
@@ -2241,12 +2262,16 @@ def cron_daily():
     if not _cron_force() and job_done("cron_daily"):
         return jsonify({"sent": False, "skipped": "already ran today",
                         "hint": "add ?force=1 to re-send for testing"})
+    from settings import is_quiet_today
+    if is_quiet_today():
+        mark_job_done("cron_daily")
+        return jsonify({"sent": False, "skipped": "quiet day"})
     msg = build_daily_nudge()
     if msg is None:
         mark_job_done("cron_daily")
         return jsonify({"sent": False,
                         "reason": "no nudge needed today (already trained, or profile not set up)"})
-    sent = notify(msg)
+    sent = notify(msg, kind="daily")
     if sent:
         mark_job_done("cron_daily")
         clear_notify_failure()
@@ -2469,12 +2494,17 @@ def cron_spend():
     record_event("cron_spend")
     if not _cron_force() and job_done("cron_spend"):
         return jsonify({"skipped": "already ran today"})
+    from actions import no_spend_today
     from reports import build_spend_reminder
+    from settings import is_quiet_today
+    if is_quiet_today() or no_spend_today():
+        mark_job_done("cron_spend")
+        return jsonify({"sent": False, "skipped": "quiet day or marked no-spend"})
     msg = build_spend_reminder()
     if msg is None:
         mark_job_done("cron_spend")
         return jsonify({"sent": False, "reason": "spend reminders are off"})
-    sent = notify(msg, url="/?tab=money&focus=expense", tag="spend")
+    sent = notify(msg, url="/?tab=money&focus=expense", tag="spend", kind="spend")
     if sent:
         mark_job_done("cron_spend")
     return _cron_json({"sent": sent}, {"message": msg})
@@ -2492,9 +2522,10 @@ def cron_evening():
                         "hint": "add ?force=1 to re-send for testing"})
     from reports import build_evening_checkin
     from memory_core import summarize_today
+    from settings import is_quiet_today
     try:
-        msg = build_evening_checkin()
-        sent = notify(msg) if msg else False
+        msg = None if is_quiet_today() else build_evening_checkin()
+        sent = notify(msg, kind="evening") if msg else False
         if sent or msg is None:
             mark_job_done("cron_evening")
         episode = None

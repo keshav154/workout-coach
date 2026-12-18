@@ -154,6 +154,11 @@ def _loop(app) -> None:
         try:
             if _have_lease():
                 run_due(app)
+                try:
+                    from actions import send_due_snoozes
+                    send_due_snoozes()
+                except Exception as e:
+                    log.warning(f"snooze resend failed: {e}")
         except Exception as e:
             log.error(f"scheduler tick failed: {e}", exc_info=True)
         time.sleep(TICK_S)

@@ -169,7 +169,8 @@ def _title_and_body(text: str) -> tuple[str, str]:
     return title, body
 
 
-def broadcast(text: str, tag: str = "coach", url: str = "/?tab=chat") -> int:
+def broadcast(text: str, tag: str = "coach", url: str = "/?tab=chat",
+              extra: dict | None = None) -> int:
     """Send a coach message (nudge/check-in/recap) to every subscribed device.
     Returns how many devices accepted it."""
     if not notifications_enabled():
@@ -178,7 +179,7 @@ def broadcast(text: str, tag: str = "coach", url: str = "/?tab=chat") -> int:
     sent = 0
     for doc in list(_col("push_subs").find()):
         if send(doc["sub"], doc.get("origin", ""), {"title": title, "body": body,
-                                                    "tag": tag, "url": url},
+                                                    "tag": tag, "url": url, **(extra or {})},
                 ttl=TTL_COACH, urgency="high"):
             sent += 1
     return sent

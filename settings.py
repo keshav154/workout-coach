@@ -13,7 +13,7 @@ from agent_core import get_dumbbells, load_profile, save_dumbbells, save_profile
 
 DEFAULTS = {"auto_rest": True, "rest_compound": 120, "rest_isolation": 75,
             "phone_notifications": True, "morning_time": "07:00", "evening_time": "21:00",
-            "spend_reminder": True, "spend_time": "20:30"}
+            "spend_reminder": True, "spend_time": "20:30", "quiet_days": []}
 REST_BOUNDS = (20, 600)
 
 # Isolation keywords win over compound ones ("dumbbell bench fly" is a fly).
@@ -58,6 +58,14 @@ def update_settings(data: dict) -> tuple[bool, str, dict]:
     for k in ("auto_rest", "phone_notifications", "spend_reminder"):
         if k in data:
             patch[k] = bool(data[k])
+    if "quiet_days" in data:
+        try:
+            q = sorted({int(x) for x in (data["quiet_days"] or [])})
+        except (TypeError, ValueError):
+            return False, "quiet_days must be weekday numbers 0-6.", get_settings()
+        if any(not 0 <= x <= 6 for x in q):
+            return False, "quiet_days must be weekday numbers 0-6 (Mon=0).", get_settings()
+        patch["quiet_days"] = q
     for k in ("morning_time", "evening_time", "spend_time"):
         if k in data:
             v = str(data[k] or "").strip()
@@ -77,3 +85,12 @@ def update_settings(data: dict) -> tuple[bool, str, dict]:
         save_profile(patch)
         msgs.append("Settings saved.")
     return True, " ".join(msgs) or "Nothing to change.", get_settings()
+
+
+def is_quiet_today() -> bool:
+    """True if today is one of the user's quiet days (no reminders)."""
+    from agent_core import today
+    try:
+        return today().weekday() in set((load_profile() or {}).get("quiet_days") or [])
+    except Exception:
+        return False

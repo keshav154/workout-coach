@@ -32,7 +32,7 @@ def test_run_due_calls_cron_once_and_marks_slot(client, db, profile_doc, monkeyp
     import bot
     db["profile"].docs["user"] = dict(profile_doc)
     sent = []
-    monkeypatch.setattr(bot, "notify", lambda m: sent.append(m) or True)
+    monkeypatch.setattr(bot, "notify", lambda m, **kw: sent.append(m) or True)
     monkeypatch.setattr(bot, "CRON_SECRET", "s3cret")
     monkeypatch.setenv("CRON_SECRET", "s3cret")
     ran = scheduler.run_due(bot.flask_app, _at(12, 31))

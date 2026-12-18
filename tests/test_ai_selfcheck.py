@@ -9,7 +9,7 @@ def test_selfcheck_alerts_once_per_day(client, db, monkeypatch):
         raise RuntimeError("Error code: 404 - model_not_found")
     monkeypatch.setattr(llm, "chat", dead)
     sent = []
-    monkeypatch.setattr(bot, "notify", lambda m: sent.append(m) or True)
+    monkeypatch.setattr(bot, "notify", lambda m, **kw: sent.append(m) or True)
     monkeypatch.setattr(bot, "run_checks", lambda: [])
     r = client.get("/cron/check").get_json()
     assert r["ai_ok"] is False
@@ -23,7 +23,7 @@ def test_selfcheck_healthy_is_silent(client, db, monkeypatch):
     import llm
     monkeypatch.setattr(llm, "chat", lambda *a, **k: "OK")
     sent = []
-    monkeypatch.setattr(bot, "notify", lambda m: sent.append(m) or True)
+    monkeypatch.setattr(bot, "notify", lambda m, **kw: sent.append(m) or True)
     monkeypatch.setattr(bot, "run_checks", lambda: [])
     assert client.get("/cron/check").get_json()["ai_ok"] is True
     assert sent == []

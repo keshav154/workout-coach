@@ -7,7 +7,7 @@ import agent_core
 def test_cron_test_reports_delivery_success(client, db, monkeypatch):
     import bot
     sent = []
-    monkeypatch.setattr(bot, "notify", lambda m: sent.append(m) or True)
+    monkeypatch.setattr(bot, "notify", lambda m, **kw: sent.append(m) or True)
     r = client.get("/cron/test").get_json()
     assert r["sent"] is True and len(sent) == 1
     assert "notify_config" in r
@@ -15,7 +15,7 @@ def test_cron_test_reports_delivery_success(client, db, monkeypatch):
 
 def test_cron_test_reports_delivery_failure(client, db, monkeypatch):
     import bot
-    monkeypatch.setattr(bot, "notify", lambda m: False)
+    monkeypatch.setattr(bot, "notify", lambda m, **kw: False)
     r = client.get("/cron/test").get_json()
     assert r["sent"] is False
     assert "notify_config" in r and "Not delivered" in r["hint"]
@@ -23,6 +23,8 @@ def test_cron_test_reports_delivery_failure(client, db, monkeypatch):
 
 def test_notify_config_flags_missing_telegram(monkeypatch):
     import notifier
+    import push
+    monkeypatch.setattr(push, "subscriber_count", lambda: 0)   # no phones subscribed
     monkeypatch.setattr(notifier, "TELEGRAM_BOT_TOKEN", "sometoken")
     monkeypatch.setattr(notifier, "TELEGRAM_CHAT_ID", "")   # the classic mistake
     monkeypatch.setattr(notifier, "TWILIO_ACCOUNT_SID", "")
@@ -35,6 +37,8 @@ def test_notify_config_flags_missing_telegram(monkeypatch):
 
 def test_notify_config_telegram_ready(monkeypatch):
     import notifier
+    import push
+    monkeypatch.setattr(push, "subscriber_count", lambda: 0)   # no phones subscribed
     monkeypatch.setattr(notifier, "TELEGRAM_BOT_TOKEN", "tok")
     monkeypatch.setattr(notifier, "TELEGRAM_CHAT_ID", "123")
     cfg = notifier.notify_config()
@@ -47,10 +51,10 @@ def test_cron_daily_response_is_small_by_default(client, db, profile_doc, monkey
     import bot
     db["profile"].docs["user"] = dict(profile_doc)
     db["workout_log"].docs["log"] = {"_id": "log", "sessions": []}
-    monkeypatch.setattr(bot, "notify", lambda m: True)
+    monkeypatch.setattr(bot, "notify", lambda m, **kw: True)
     r = client.get("/cron/daily").get_json()
     assert r["sent"] is True and "message" not in r
-    monkeypatch.setattr(bot, "notify", lambda m: True)
+    monkeypatch.setattr(bot, "notify", lambda m, **kw: True)
     r_dbg = client.get("/cron/daily?force=1&debug=1").get_json()
     assert "message" in r_dbg          # full detail still available on demand
 
@@ -60,7 +64,7 @@ def test_cron_daily_force_bypasses_dedup(client, db, profile_doc, monkeypatch):
     db["profile"].docs["user"] = dict(profile_doc)
     db["workout_log"].docs["log"] = {"_id": "log", "sessions": []}
     sent = []
-    monkeypatch.setattr(bot, "notify", lambda m: sent.append(m) or True)
+    monkeypatch.setattr(bot, "notify", lambda m, **kw: sent.append(m) or True)
     client.get("/cron/daily")                      # first send
     r_skip = client.get("/cron/daily").get_json()  # deduped
     assert r_skip.get("skipped")
@@ -73,7 +77,7 @@ def test_cron_daily_reports_notify_failure_reason(client, db, profile_doc, monke
     import bot
     db["profile"].docs["user"] = dict(profile_doc)
     db["workout_log"].docs["log"] = {"_id": "log", "sessions": []}
-    monkeypatch.setattr(bot, "notify", lambda m: False)   # channel misconfigured
+    monkeypatch.setattr(bot, "notify", lambda m, **kw: False)   # channel misconfigured
     r = client.get("/cron/daily").get_json()
     assert r["sent"] is False and "notify failed" in r["reason"]
     assert "notify_config" in r
@@ -88,7 +92,7 @@ def test_cron_daily_no_nudge_when_trained_today(client, db, profile_doc, monkeyp
         {"day": "A", "date": agent_core.today_iso(), "exercises": [
             {"name": "Goblet Squat", "weight": 20, "reps_done": 10}]}]}
     calls = []
-    monkeypatch.setattr(bot, "notify", lambda m: calls.append(m) or True)
+    monkeypatch.setattr(bot, "notify", lambda m, **kw: calls.append(m) or True)
     r = client.get("/cron/daily").get_json()
     assert r["sent"] is False and "no nudge needed" in r["reason"]
     assert calls == []       # nothing sent when already trained

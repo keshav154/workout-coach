@@ -1234,6 +1234,8 @@
       <div class="set-row"><label for="set-et">Evening check-in at</label><input type="time" id="set-et" style="width:110px;background:var(--bg);border:1px solid var(--border);color:var(--fg);padding:7px"></div>
       <div class="set-row"><label for="set-spend">💸 Remind me to log my spending</label><input type="checkbox" id="set-spend"></div>
       <div class="set-row"><label for="set-st">Spending reminder at</label><input type="time" id="set-st" style="width:110px;background:var(--bg);border:1px solid var(--border);color:var(--fg);padding:7px"></div>
+      <div class="set-row" style="flex-wrap:wrap"><label style="flex-basis:100%">Quiet days — no reminders on:</label>
+        <span id="set-quiet" style="display:flex;gap:6px;flex-wrap:wrap"></span></div>
       <div class="set-hint">Smart alerts at 12:30 &amp; 18:00, weekly recap Sunday 20:00. Skipped automatically when there's nothing to say (e.g. you already trained).</div>
       <button class="wk-do-btn" onclick="enablePushHere()">Enable notifications on this phone</button>
       <div class="set-hint" id="set-push-state" style="margin-top:6px"></div>
@@ -4454,6 +4456,9 @@
     document.getElementById('set-et').value = appSettings.evening_time || '21:00';
     document.getElementById('set-spend').checked = appSettings.spend_reminder !== false;
     document.getElementById('set-st').value = appSettings.spend_time || '20:30';
+    const qd = new Set(appSettings.quiet_days || []);
+    document.getElementById('set-quiet').innerHTML = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((n, i) =>
+      `<label style="font-size:12px;display:flex;align-items:center;gap:3px"><input type="checkbox" class="set-qd" value="${i}"${qd.has(i) ? ' checked' : ''}>${n}</label>`).join('');
     showPushState();
   }
   function showPushState() {
@@ -4489,6 +4494,7 @@
       evening_time: document.getElementById('set-et').value || '21:00',
       spend_reminder: document.getElementById('set-spend').checked,
       spend_time: document.getElementById('set-st').value || '20:30',
+      quiet_days: [...document.querySelectorAll('.set-qd')].filter(c => c.checked).map(c => +c.value),
     };
     msg.style.color = 'var(--muted)'; msg.textContent = 'Saving…';
     try {

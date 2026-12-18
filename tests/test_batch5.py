@@ -13,7 +13,7 @@ def test_cron_daily_dedupes_across_retries(client, db, profile_doc, monkeypatch)
     db["profile"].docs["user"] = dict(profile_doc)
     db["workout_log"].docs["log"] = {"_id": "log", "sessions": []}
     sent = []
-    monkeypatch.setattr(bot, "notify", lambda m: sent.append(m) or True)
+    monkeypatch.setattr(bot, "notify", lambda m, **kw: sent.append(m) or True)
     r1 = client.get("/cron/daily").get_json()
     r2 = client.get("/cron/daily").get_json()
     assert r1["sent"] is True and len(sent) == 1
