@@ -500,3 +500,55 @@ def format_progression_block(log: dict | None = None) -> str:
     if not lines:
         return ""
     return "PROGRESSION:\n" + "\n".join(f"- {l}" for l in lines)
+
+
+# ── Variation swap for lifts that stay stuck ──────────────────────────────────
+VARIATION_STALL_SESSIONS = 6
+
+
+def _stalled_for(series: list[dict]) -> int:
+    """Sessions since this lift's best estimated 1RM (0 = best is the latest)."""
+    if not series:
+        return 0
+    # The FIRST session that reached the top e1RM: repeating the same best
+    # (18 kg x 10 every week) is exactly the stall we're measuring.
+    top = max(s["e1rm"] for s in series)
+    first_best = next(i for i, s in enumerate(series) if s["e1rm"] >= top - 1e-9)
+    return len(series) - 1 - first_best
+
+
+def variation_suggestions(log: dict | None = None, day_exercises: list[str] | None = None) -> dict:
+    """{lift: {to, reason, stalled_for}} for lifts that are plateaued AND either
+    stuck for VARIATION_STALL_SESSIONS+ sessions or a deload already failed to
+    fix them. A new variation is a fresh stimulus; a deload alone isn't."""
+    log = log or load_log()
+    stalled = set(detect_plateau_exercise_names(log))
+    if not stalled:
+        return {}
+    failed_deload = {d.get("key") for d in _col("interventions").find()
+                     if d.get("kind") == "deload" and d.get("outcome") == "worse"}
+    try:
+        from agent_core import load_profile, today_iso
+        dismissed = (load_profile() or {}).get("variation_dismissed") or {}
+    except Exception:
+        dismissed, today_iso = {}, None
+    series = _plateau_series(log)
+    in_day = {n.lower() for n in (day_exercises or [])}
+    out = {}
+    for name in stalled:
+        n = _stalled_for(series.get(name, []))
+        deload_failed = name in failed_deload
+        if n < VARIATION_STALL_SESSIONS and not deload_failed:
+            continue
+        until = dismissed.get(name)
+        if until and today_iso and today_iso() < until:
+            continue
+        alts = [a for a in alternatives_for(name)
+                if a.lower() not in in_day and "push-up" not in a.lower()]
+        if not alts:
+            continue
+        why = (f"no new best in {n} sessions" + (" and a deload didn't fix it" if deload_failed else ""))
+        out[name] = {"to": alts[0], "stalled_for": n,
+                     "reason": f"{name}: {why} — a different variation for the next block "
+                               f"gives a fresh stimulus."}
+    return out

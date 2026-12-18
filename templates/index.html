@@ -1148,6 +1148,8 @@
     .bc-prod { background: var(--card2); padding: 12px; margin-top: 12px; }
     .bc-prod b { font-size: 14px; }
     .bc-macros { font-size: 13px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+
+    .wk-var { font-size: 12px; line-height: 1.45; margin: 6px 0; padding: 8px 10px; border-left: 3px solid var(--accent3); background: var(--card2); }
   </style>
 </head>
 <body>
@@ -2255,7 +2257,9 @@
         const video = `<button class="wk-video" title="Form demo" onclick="openDemo(${i})">▶</button>`;
         const aiBtn = `<button class="wk-ai-btn" title="AI suggestion from your full history" onclick="aiSuggest(${i})">✨</button>`;
         const deloadTag = (auto.includes(ex.name)) ? `<span class="wk-ex-tag">deload</span>` : '';
-        const prog = progBlockHTML(sug);
+        const prog = progBlockHTML(sug) + (ex.variation ? `<div class="wk-var">🔁 <b>Stuck:</b> ${esc(ex.variation.reason)}
+          <div class="wk-var-btns"><button class="wk-do-btn" style="margin:6px 0 0" onclick="swapVariation(${i})">Swap in ${esc(ex.variation.to)} for this day</button>
+          <button class="mini-btn" style="margin-top:6px" onclick="dismissVariation(${i})">Not now</button></div></div>` : '');
         const warm = ex.warmup_weight
           ? `<div class="wk-warm-line">Warm-up first: 12-15 easy reps @ ${esc(ex.warmup_weight)}kg (don't log it)</div>` : '';
         const hist = (ex.history || []).length
@@ -4400,6 +4404,27 @@
     } catch { out.textContent = 'Coach took too long or is unreachable — try again.'; }
     out.style.display = 'block';
     btn.disabled = false; btn.textContent = '✨ Ask the coach again';
+  }
+
+  // ── Variation swap for stuck lifts ──
+  async function swapVariation(i) {
+    const ex = wkExercises[i];
+    if (!ex || !ex.variation) return;
+    if (!confirm(`Replace ${ex.name} with ${ex.variation.to} on Day ${wkDay} from now on? (You can change it back in Program builder.)`)) return;
+    try {
+      const r = await (await fetch('/program/swap', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ day: wkDay, from: ex.name, to: ex.variation.to }) })).json();
+      if (!r.ok) { alert(r.error || 'Could not swap.'); return; }
+      wkDay = null; loadWorkout(true);
+    } catch { alert('Network error — try again.'); }
+  }
+  async function dismissVariation(i) {
+    const ex = wkExercises[i];
+    if (!ex) return;
+    await fetch('/program/variation_dismiss', { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ name: ex.name }) }).catch(() => {});
+    const card = document.querySelectorAll('.wk-ex')[i];
+    const v = card && card.querySelector('.wk-var'); if (v) v.remove();
   }
 
   // ── Set types: warm-up / drop / AMRAP / failure ──

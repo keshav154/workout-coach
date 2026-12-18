@@ -498,6 +498,12 @@ def today_program():
     linked = set(((profile or {}).get("supersets") or {}).get(day, []))
     from settings import get_settings, rest_seconds_for
     app_settings = get_settings()
+    try:
+        from progression import variation_suggestions
+        variations = variation_suggestions(workout_log, [e["name"] for e in p.get("exercises", [])])
+    except Exception as e:
+        log.warning(f"variation suggestions failed: {e}")
+        variations = {}
     deload_week = should_suggest_deload(workout_log)
     autoflags   = set(get_autodeload_flags())
     deload_week_factor = get_param("deload_week_factor")
@@ -552,6 +558,7 @@ def today_program():
             "history":       hist,
             "superset_linked": ex["name"] in linked,
             "rest_s":        rest_seconds_for(ex["name"], app_settings),
+            "variation":     variations.get(ex["name"]),
         })
     # Week-ahead preview: every rotation day with its exercises + last weights,
     # so tapping a rotation chip can show what's coming.
@@ -1089,6 +1096,37 @@ def journey_coach_route():
         log.warning(f"journey coach take failed: {e}")
         return jsonify({"error": "Coach is unavailable right now — the numbers above still stand."}), 503
     return jsonify({"text": text or "No comment from the coach this time."})
+
+
+# ── Variation swap (lift stuck for a block) ──────────────────────────────────
+@flask_app.route("/program/swap", methods=["POST"])
+@require_auth
+def program_swap():
+    from agent_core import get_rotation, swap_exercise_in_program
+    from trust import record_audit
+    d = request.json or {}
+    day, old, new = str(d.get("day") or ""), str(d.get("from") or ""), str(d.get("to") or "")
+    if day not in get_rotation() or not old or not new:
+        return jsonify({"ok": False, "error": "bad request"}), 400
+    if not swap_exercise_in_program(day, old, new):
+        return jsonify({"ok": False, "error": f"{old} isn't on Day {day}"}), 400
+    record_audit("program", f"Day {day}: swapped {old} -> {new}")
+    return jsonify({"ok": True, "message": f"Day {day} now has {new} instead of {old}."})
+
+
+@flask_app.route("/program/variation_dismiss", methods=["POST"])
+@require_auth
+def variation_dismiss():
+    from datetime import timedelta
+    from agent_core import save_profile, today
+    name = str((request.json or {}).get("name") or "")[:60]
+    if not name:
+        return jsonify({"ok": False}), 400
+    prof = load_profile() or {}
+    vd = dict(prof.get("variation_dismissed") or {})
+    vd[name] = (today() + timedelta(days=28)).isoformat()     # ask again in 4 weeks
+    save_profile({"variation_dismissed": vd})
+    return jsonify({"ok": True})
 
 
 # ── Settings (equipment + auto rest) ─────────────────────────────────────────

@@ -335,6 +335,34 @@ def save_program(days: list[dict]) -> tuple[bool, str]:
     return True, "saved"
 
 
+def swap_exercise_in_program(day: str, old: str, new: str) -> bool:
+    """Permanently replace one exercise on one program day, keeping its sets,
+    rep range and any other fields. Copies the default program into a custom
+    one first if needed."""
+    import copy as _copy
+    new = (new or "").strip()[:60]
+    if not new:
+        return False
+    doc = _col("program").find_one({"_id": "active"}) or {}
+    days = doc.get("days")
+    if not (isinstance(days, list) and days):
+        days = [{"id": did, **_copy.deepcopy(d)} for did, d in DEFAULT_PROGRAM.items()]
+    hit = False
+    for d in days:
+        if d.get("id") != day:
+            continue
+        for e in d.get("exercises", []):
+            if e.get("name") == old:
+                e["name"] = new
+                e.pop("form", None)            # the old lift's cue no longer applies
+                hit = True
+    if not hit:
+        return False
+    _col("program").update_one({"_id": "active"}, {"$set": {"days": days}}, upsert=True)
+    req_forget("program_doc")
+    return True
+
+
 def reset_program() -> None:
     _col("program").delete_one({"_id": "active"})
     req_forget("program_doc")
