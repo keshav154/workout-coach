@@ -113,6 +113,19 @@ flask_app.secret_key = FLASK_SECRET
 flask_app.config["MAX_CONTENT_LENGTH"] = 25 * 1024 * 1024   # voice notes are the largest upload
 
 
+@flask_app.before_request
+def _ensure_scheduler():
+    """Fallback start for the built-in scheduler (gunicorn.conf.py normally
+    starts it at boot). Idempotent; never runs under tests."""
+    if flask_app.testing or "PYTEST_CURRENT_TEST" in os.environ:
+        return
+    try:
+        import scheduler
+        scheduler.start(flask_app)
+    except Exception as e:
+        log.warning(f"scheduler start failed: {e}")
+
+
 @flask_app.route("/")
 @require_auth
 def index():

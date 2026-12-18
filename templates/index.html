@@ -1230,6 +1230,9 @@
     <div class="set-sec">
       <h3>🔔 Phone notifications</h3>
       <div class="set-row"><label for="set-push">Send morning nudge, evening check-in &amp; weekly recap as app notifications</label><input type="checkbox" id="set-push"></div>
+      <div class="set-row"><label for="set-mt">Morning workout nudge at</label><input type="time" id="set-mt" style="width:110px;background:var(--bg);border:1px solid var(--border);color:var(--fg);padding:7px"></div>
+      <div class="set-row"><label for="set-et">Evening check-in at</label><input type="time" id="set-et" style="width:110px;background:var(--bg);border:1px solid var(--border);color:var(--fg);padding:7px"></div>
+      <div class="set-hint">Smart alerts at 12:30 &amp; 18:00, weekly recap Sunday 20:00. Skipped automatically when there's nothing to say (e.g. you already trained).</div>
       <button class="wk-do-btn" onclick="enablePushHere()">Enable notifications on this phone</button>
       <div class="set-hint" id="set-push-state" style="margin-top:6px"></div>
       <div class="set-hint">iPhone: add the app to your Home Screen first (iOS 16.4+).</div>
@@ -4436,6 +4439,8 @@
     document.getElementById('set-rc').value = appSettings.rest_compound || 120;
     document.getElementById('set-ri').value = appSettings.rest_isolation || 75;
     document.getElementById('set-push').checked = appSettings.phone_notifications !== false;
+    document.getElementById('set-mt').value = appSettings.morning_time || '07:00';
+    document.getElementById('set-et').value = appSettings.evening_time || '21:00';
     showPushState();
   }
   function showPushState() {
@@ -4467,6 +4472,8 @@
       rest_compound: document.getElementById('set-rc').value,
       rest_isolation: document.getElementById('set-ri').value,
       phone_notifications: document.getElementById('set-push').checked,
+      morning_time: document.getElementById('set-mt').value || '07:00',
+      evening_time: document.getElementById('set-et').value || '21:00',
     };
     msg.style.color = 'var(--muted)'; msg.textContent = 'Saving…';
     try {

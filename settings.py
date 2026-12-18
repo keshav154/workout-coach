@@ -12,7 +12,7 @@ import re
 from agent_core import get_dumbbells, load_profile, save_dumbbells, save_profile
 
 DEFAULTS = {"auto_rest": True, "rest_compound": 120, "rest_isolation": 75,
-            "phone_notifications": True}
+            "phone_notifications": True, "morning_time": "07:00", "evening_time": "21:00"}
 REST_BOUNDS = (20, 600)
 
 # Isolation keywords win over compound ones ("dumbbell bench fly" is a fly).
@@ -57,6 +57,12 @@ def update_settings(data: dict) -> tuple[bool, str, dict]:
     for k in ("auto_rest", "phone_notifications"):
         if k in data:
             patch[k] = bool(data[k])
+    for k in ("morning_time", "evening_time"):
+        if k in data:
+            v = str(data[k] or "").strip()
+            if not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", v):
+                return False, "Times must be HH:MM (24-hour), e.g. 07:00.", get_settings()
+            patch[k] = v
     for k in ("rest_compound", "rest_isolation"):
         if k in data:
             try:

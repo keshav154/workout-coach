@@ -168,6 +168,17 @@ def get_status() -> str:
     except Exception as e:
         lines.append(f"Notifications: unknown ({e})")
 
+    try:
+        import scheduler
+        st = scheduler.status()
+        lines.append("")
+        lines.append("Built-in scheduler: " + ("running" if st["running"] else
+                     ("enabled, not started yet" if st["enabled"] else "off")))
+        if st["enabled"]:
+            lines.append("  Next: " + ", ".join(f"{r['name']} {r['next']}" for r in st["slots"]))
+    except Exception as e:
+        lines.append(f"Built-in scheduler: unknown ({e})")
+
     lines.append("")
     lines.append("Last runs:")
     for ev, label in [("cron_daily", "Daily nudge"),
