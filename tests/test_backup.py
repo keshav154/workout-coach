@@ -16,6 +16,8 @@ def _setup(db, profile_doc, monkeypatch, tg=True):
     monkeypatch.setattr(bot, "send_telegram_document",
                         lambda content, fname, caption="": sent_docs.append((content, fname, caption)) or True)
     monkeypatch.setattr(bot, "notify", lambda m, **kw: alerts.append(m) or True)
+    import actions          # 4 AM failure alerts are queued for the morning
+    monkeypatch.setattr(actions, "notify_in_morning", lambda m, **kw: alerts.append(m) or True)
     return sent_docs, alerts
 
 

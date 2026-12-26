@@ -160,14 +160,16 @@ def manifest():
 @flask_app.route("/sw.js")
 def service_worker():
     js = """
-const CACHE = 'coachxkeshav-v48';
-// Rest-timer alerts (Web Push) — fire even with the screen locked. Skipped if
-// the app is open and visible, since the page already beeps/vibrates itself.
+const CACHE = 'coachxkeshav-v49';
+// Web Push: rest-timer alerts and coach messages — fire even with the screen locked.
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch {}
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
-    if (cs.some(c => c.visibilityState === 'visible')) return;
+    // Only the rest timer is skipped while the app is on screen (the page
+    // beeps itself). Coach messages must always show — the server has already
+    // marked them sent, so dropping one here loses it for the day.
+    if ((d.tag || 'rest-timer') === 'rest-timer' && cs.some(c => c.visibilityState === 'visible')) return;
     return self.registration.showNotification(d.title || 'Rest over — GO!', {
       body: d.body || 'Time for your next set.', tag: d.tag || 'rest-timer',
       renotify: true, requireInteraction: false, vibrate: [300, 120, 300, 120, 300],
@@ -2425,6 +2427,9 @@ def cron_check():
     return _cron_json({"sent": len(msgs), "ai_ok": ai["ok"]}, {"alerts": msgs, "ai": ai})
 
 
+TELEGRAM_MAX_BYTES = 48 * 1024 * 1024     # bot API upload limit is 50 MB
+
+
 @flask_app.route("/cron/backup", methods=["GET", "POST"])
 def cron_backup():
     if not _cron_authorized():
@@ -2440,6 +2445,15 @@ def cron_backup():
         dump = export_all()
         raw = dump.encode("utf-8")
         packed = gzip.compress(raw, compresslevel=9)     # ~10x smaller; restore reads .gz
+        no_photos = False
+        if len(packed) > TELEGRAM_MAX_BYTES:
+            # Progress photos are JPEG (barely compress) and can push the file
+            # past Telegram's 50 MB bot limit — which would fail every night.
+            # Send everything else; photos stay in the in-app full download.
+            dump = export_all(skip=("photos",))
+            raw = dump.encode("utf-8")
+            packed = gzip.compress(raw, compresslevel=9)
+            no_photos = True
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d")
         fname = f"coachx_backup_{stamp}.json.gz"
         import json as _json
@@ -2447,7 +2461,9 @@ def cron_backup():
         n_sessions = sum(len(d.get("sessions", [])) for d in data.get("workout_log", []))
         caption = (f"CoachxKeshav daily backup {stamp} — {n_sessions} sessions, "
                    f"{len(data.get('meals', []))} meals, {len(data.get('expenses', []))} expenses. "
-                   f"Restore: python restore_backup.py {fname}")
+                   f"Restore: python restore_backup.py {fname}"
+                   + (" (progress photos left out — too big for Telegram; use menu → "
+                      "Download full backup for those)" if no_photos else ""))
         if not (_TG_TOKEN and _TG_CHAT):
             reason = "Telegram isn't configured (TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID)"
             sent = False
@@ -2464,7 +2480,8 @@ def cron_backup():
         log.error(f"Backup cron: NOT sent — {reason}")
         if not job_done("backup_fail_alert"):
             mark_job_done("backup_fail_alert")
-            notify("⚠️ Last night's backup failed\n"
+            from actions import notify_in_morning
+            notify_in_morning("⚠️ Last night's backup failed\n"
                    f"{reason}. Your data isn't backed up — use menu → Download full backup "
                    "for now, and check /status.")
         return jsonify({"sent": False, "error": reason}), 502
@@ -2489,7 +2506,8 @@ def cron_selfheal():
             msg = (f"🧹 Self-check: fixed {result['fixed_dates']} bad date(s) and removed "
                    f"{result['removed_duplicates']} duplicate session(s) automatically. "
                    f"Everything's back in order.")
-            sent = notify(msg)
+            from actions import notify_in_morning
+            sent = notify_in_morning(msg)
         log.info(f"Self-heal cron: {result}")
         return jsonify({"ok": True, "notified": sent, **result})
     except Exception as e:
@@ -2515,7 +2533,8 @@ def cron_plateau():
             msg = ("📉 I noticed these lifts have plateaued: " + ", ".join(newly) +
                    ".\nI've scheduled a 10% deload for each next time they come up — "
                    "no action needed, I'll handle it in your next relevant session.")
-            sent = notify(msg)
+            from actions import notify_in_morning
+            sent = notify_in_morning(msg)
         log.info(f"Plateau cron: flagged {newly}")
         return jsonify({"ok": True, "newly_flagged": newly, "notified": sent})
     except Exception as e:

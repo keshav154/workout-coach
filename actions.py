@@ -80,6 +80,27 @@ def no_spend_today(day: str | None = None) -> bool:
     return bool(_col("spend_days").find_one({"_id": day or today_iso()}))
 
 
+def notify_in_morning(text: str, url: str = "/?tab=chat") -> bool:
+    """For jobs that run in the small hours (self-heal 4:00, backup 4:15,
+    plateau 5:00): queue the message for the user's morning time instead of
+    buzzing the phone at 4 AM. Sends right away if it's already past then."""
+    from datetime import datetime
+    from agent_core import _APP_TZ
+    from settings import get_settings
+    now = datetime.now(_APP_TZ)
+    try:
+        h, m = (int(x) for x in str(get_settings().get("morning_time") or "07:00").split(":"))
+        at = now.replace(hour=h, minute=m, second=0, microsecond=0)
+    except Exception:
+        at = now.replace(hour=7, minute=0, second=0, microsecond=0)
+    if at <= now:
+        from notifier import notify
+        return notify(text, url=url)
+    _col("snoozes").insert_one({"send_at": at.timestamp(), "text": text, "url": url,
+                                "kind": None, "sent": False})
+    return True
+
+
 def send_due_snoozes(now: float | None = None) -> int:
     """Called by the scheduler tick: re-send snoozed notifications that are due."""
     from notifier import notify

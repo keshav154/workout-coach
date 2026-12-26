@@ -20,7 +20,7 @@ BACKUP_COLLECTIONS = ["profile", "workout_log", "memory", "expenses", "budget",
                       "health", "cardio",
                       # added later — were silently missing from backups:
                       "learned_params", "interventions", "recipes", "barcodes",
-                      "food_cache", "auto_flags"]
+                      "food_cache", "auto_flags", "spend_days"]
 # Deliberately NOT backed up: secrets (passkeys, push_subs, settings holds the
 # VAPID private key) and disposable caches/state (briefings, system,
 # scheduler_runs, tool_usage, alerts_state).
@@ -137,10 +137,12 @@ def undo_last() -> str:
 
 
 # ── Backup / export ───────────────────────────────────────────────────────────
-def export_all() -> str:
+def export_all(skip: tuple[str, ...] = ()) -> str:
     """Dump every collection to a JSON string for backup."""
     out = {}
     for name in BACKUP_COLLECTIONS:
+        if name in skip:
+            continue
         docs = list(_col(name).find())
         for d in docs:
             d["_id"] = str(d.get("_id"))
