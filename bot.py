@@ -160,7 +160,7 @@ def manifest():
 @flask_app.route("/sw.js")
 def service_worker():
     js = """
-const CACHE = 'coachxkeshav-v49';
+const CACHE = 'coachxkeshav-v50';
 // Web Push: rest-timer alerts and coach messages — fire even with the screen locked.
 self.addEventListener('push', e => {
   let d = {};

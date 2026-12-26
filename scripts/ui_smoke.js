@@ -5,7 +5,8 @@ const fs = require('fs');
 const vm = require('vm');
 const path = process.argv[2];
 const html = fs.readFileSync(path, 'utf8');
-const js = html.match(/<script>([\s\S]*)<\/script>/)[1];
+// The app's main script is the largest inline block (a tiny theme script runs in <head>).
+const js = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).sort((a, b) => b.length - a.length)[0];
 
 // A permissive mock: any property/method access returns another mock.
 function mock() {
