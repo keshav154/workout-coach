@@ -53,10 +53,12 @@ def test_rest_day_endpoint_toggles(client, db, profile_doc):
 
 def test_today_program_exposes_deload_and_rest(client, db, profile_doc):
     db["profile"].docs["user"] = dict(profile_doc)
-    # 24 sessions triggers should_suggest_deload
+    # Four previous training weeks -> week 5 of the default 5-week block = deload
+    from datetime import timedelta
+    mon = agent_core.today() - timedelta(days=agent_core.today().weekday())
     db["workout_log"].docs["log"] = {"_id": "log", "sessions": [
-        {"day": "A", "date": f"2026-06-{(i % 28) + 1:02d}", "exercises": []}
-        for i in range(24)]}
+        {"day": "A", "date": (mon - timedelta(weeks=w)).isoformat(), "exercises": []}
+        for w in (4, 3, 2, 1)]}
     d = client.get("/today_program").get_json()
     assert d["deload"] is True
     assert "rest_day" in d and "autodeload" in d and "rest_suggested" in d

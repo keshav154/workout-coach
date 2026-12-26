@@ -1504,6 +1504,7 @@
       <div id="wk-exercises"></div>
       <button id="wk-save" class="wk-save" onclick="saveWorkout()">Save Workout</button>
       <div id="wk-result"></div>
+      <div id="wk-queue" class="wk-pr" style="display:none;cursor:pointer" onclick="flushQueue()"></div>
 
       <div class="cardio-box">
         <div class="stats-title" style="margin-top:18px">🏃 Cardio</div>
@@ -2194,7 +2195,7 @@
         dl.innerHTML = '';
         if (d.deload) {
           const div = document.createElement('div');
-          div.innerHTML = '🔄 <b>Deload week</b> — use ~60% of your normal weights, same sets/reps. Helps you recover and come back stronger.';
+          div.innerHTML = '🔄 <b>Deload week</b> (last week of your training block) — the suggested weights below are already lighter. Same sets and reps; recover now, come back stronger next block.';
           dl.appendChild(div);
         }
         if (d.autoregulated && !d.deload) {
@@ -2251,7 +2252,8 @@
               <button type="button" class="wk-st" data-t="" onclick="cycleSetType(this)" title="Set type: tap for warm-up / drop / AMRAP / failure">·</button>
             </div>`;
         }
-        const target = ex.scheme ? ex.scheme : `${ex.sets} sets x ${ex.rep_range}`;
+        const target = ex.scheme ? ex.scheme : `${ex.sets} sets x ${ex.rep_range}`
+          + (ex.block_extra_sets ? ` (+${ex.block_extra_sets} block)` : '');
         const swap = `<button class="wk-swap" title="Swap exercise (equipment- & injury-aware)" onclick="swapExercise(${i})">⇄</button>`;
         const ssBtn = (i > 0) ? `<button class="wk-ss-btn" title="Superset with the exercise above" onclick="toggleSuperset(${i})">🔗</button>` : '';
         const video = `<button class="wk-video" title="Form demo" onclick="openDemo(${i})">▶</button>`;
@@ -2285,6 +2287,10 @@
       });
       // Restore remembered superset pairings for this day.
       d.exercises.forEach((ex, i) => { if (i > 0 && ex.superset_linked) toggleSuperset(i); });
+      if (restoreWorkoutDraft()) {
+        document.getElementById('wk-result').innerHTML =
+          '<div class="wk-pr">↩️ Restored the sets you’d already entered.</div>';
+      }
       if (!offline) { loadFreshness(); loadMesocycle(); }
     } catch { title.textContent = 'Could not load today\'s workout.'; }
   }
@@ -2563,14 +2569,20 @@
 
     const bw = parseFloat(document.getElementById('wk-bodyweight').value);
     const duration = swStart ? Math.max(1, Math.round((Date.now() - swStart) / 60000)) : null;
+    // date + client_id: a workout queued offline keeps the day it was done,
+    // and a retry after a lost reply is recognised server-side (no duplicate).
     const payload = { day: wkDay, exercises, body_weight_kg: isNaN(bw) ? null : bw,
-                      duration_min: duration, out_of_order: !!wkOverride };
+                      duration_min: duration, out_of_order: !!wkOverride,
+                      date: localISODate(), client_id: newClientId() };
     saveBtn.disabled = true; saveBtn.textContent = 'Saving…';
     try {
-      const res = await fetch('/log_workout', {
+      // Bounded: on a weak gym signal a hung request used to leave the button
+      // on "Saving…" forever; now it falls back to the offline queue.
+      const res = await fetchTimeout('/log_workout', {
         method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify(payload),
-      });
+      }, 20000);
+      if (res.status >= 500) throw new Error('server ' + res.status);
       const data = await res.json();
       const out = document.getElementById('wk-result');
       if (data.error) { out.innerHTML = `<div class="wk-pr" style="color:var(--accent2)">${esc(data.error)}</div>`; }
@@ -2582,40 +2594,100 @@
         resetStopwatch();
         wkOverride = null;
         wkDay = null;               // next visit reloads the (now advanced) day
+        clearWorkoutDraft();
       }
     } catch { queueLog(payload); }
     saveBtn.disabled = false; saveBtn.textContent = 'Save Workout';
   }
 
   // ── Offline log queue ──
+  function localISODate() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  }
+  function newClientId() {
+    try { return crypto.randomUUID(); }
+    catch { return Date.now().toString(36) + Math.random().toString(36).slice(2, 10); }
+  }
   function queueLog(payload) {
     const q = JSON.parse(localStorage.getItem('wc_queue') || '[]');
-    q.push(payload);
+    if (!q.some(p => p.client_id && p.client_id === payload.client_id)) q.push(payload);
     localStorage.setItem('wc_queue', JSON.stringify(q));
     document.getElementById('wk-result').innerHTML =
-      '<div class="wk-pr">📴 No connection — workout saved on this device and will sync automatically.</div>';
+      `<div class="wk-pr">📴 No connection — workout saved on this phone (${q.length} waiting). It syncs by itself when you're back online.</div>`;
     resetStopwatch();
+    clearWorkoutDraft();
     wkDay = null;
+    updateQueueBadge();
   }
+  function updateQueueBadge() {
+    const n = JSON.parse(localStorage.getItem('wc_queue') || '[]').length;
+    const el = document.getElementById('wk-queue');
+    if (!el) return;
+    el.textContent = n ? `📴 ${n} workout${n > 1 ? 's' : ''} waiting to sync — tap to retry` : '';
+    el.style.display = n ? 'block' : 'none';
+  }
+  let _flushing = false;
   async function flushQueue() {
+    if (_flushing) return;
     let q = JSON.parse(localStorage.getItem('wc_queue') || '[]');
-    if (!q.length) return;
+    if (!q.length) { updateQueueBadge(); return; }
+    _flushing = true;
     const remaining = [];
     let synced = 0;
-    for (const p of q) {
-      try {
-        const res = await fetch('/log_workout', {
-          method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify(p),
-        });
-        if (res.ok) synced++;
-        else if (res.status >= 500) remaining.push(p);   // retry later; 4xx = drop
-      } catch { remaining.push(p); }
-    }
+    try {
+      for (const p of q) {
+        try {
+          const res = await fetchTimeout('/log_workout', {
+            method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify(p),
+          }, 20000);
+          if (res.ok) synced++;
+          else if (res.status >= 500 || res.status === 401 || res.status === 429) remaining.push(p);  // retry later
+          // other 4xx (invalid data) = drop
+        } catch { remaining.push(p); }
+      }
+    } finally { _flushing = false; }
     localStorage.setItem('wc_queue', JSON.stringify(remaining));
+    updateQueueBadge();
     if (synced) { addBubble(`✅ Synced ${synced} offline workout log(s).`, 'system'); loadStatsBar(); }
   }
   window.addEventListener('online', flushQueue);
+  document.addEventListener('change', e => { if (e.target.closest && e.target.closest('#wk-exercises')) saveWorkoutDraft(); });
+  document.addEventListener('input', e => { if (e.target.closest && e.target.closest('#wk-exercises')) saveWorkoutDraft(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') flushQueue(); });
+
+  // ── In-progress workout draft ──
+  // Sets typed so far are kept on the phone, so a phone call, a killed app or
+  // a reload mid-workout doesn't wipe them.
+  function workoutDraftKey() { return 'wc_draft_' + (wkDay || '') + '_' + localISODate(); }
+  function saveWorkoutDraft() {
+    if (!wkDay) return;
+    const rows = [...document.querySelectorAll('#wk-exercises .wk-set-row')].map(r => ({
+      w: r.querySelector('.wk-w')?.value || '', r: r.querySelector('.wk-r')?.value || '',
+      rpe: r.querySelector('.wk-rpe')?.value || '', t: r.querySelector('.wk-st')?.dataset.t || '' }));
+    const notes = [...document.querySelectorAll('#wk-exercises .wk-note')].map(n => n.value);
+    if (!rows.some(x => x.r)) return;           // nothing entered yet
+    localStorage.setItem(workoutDraftKey(), JSON.stringify({ rows, notes, n: rows.length }));
+  }
+  function restoreWorkoutDraft() {
+    let d = null;
+    try { d = JSON.parse(localStorage.getItem(workoutDraftKey()) || 'null'); } catch {}
+    const rows = [...document.querySelectorAll('#wk-exercises .wk-set-row')];
+    if (!d || d.n !== rows.length) return false;
+    rows.forEach((r, i) => {
+      const x = d.rows[i] || {};
+      const set = (sel, v) => { const el = r.querySelector(sel); if (el && v !== '' && [...el.options].some(o => o.value === v)) el.value = v; };
+      set('.wk-w', x.w); set('.wk-r', x.r); set('.wk-rpe', x.rpe);
+      const st = r.querySelector('.wk-st');
+      if (st && x.t) setTypeBtn(st, x.t);
+    });
+    document.querySelectorAll('#wk-exercises .wk-note').forEach((n, i) => { if (d.notes?.[i]) n.value = d.notes[i]; });
+    return true;
+  }
+  function clearWorkoutDraft() {
+    Object.keys(localStorage).filter(k => k.startsWith('wc_draft_')).forEach(k => localStorage.removeItem(k));
+  }
 
   // ── Rest timer ──
   let rtEnd = null, rtInt = null, rtAudio = null;
@@ -4441,6 +4513,7 @@
   function cycleSetType(btn) {
     const i = SET_TYPES.findIndex(x => x[0] === (btn.dataset.t || ''));
     setTypeBtn(btn, SET_TYPES[(i + 1) % SET_TYPES.length][0]);
+    saveWorkoutDraft();
   }
   function addDropSet(i) {
     const card = document.querySelectorAll('.wk-ex')[i];

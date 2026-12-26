@@ -479,8 +479,7 @@ def stats():
 @flask_app.route("/today_program")
 @require_auth
 def today_program():
-    from agent_core import (get_last_session_for_day, should_suggest_deload,
-                            today_iso, warmup_weight_for)
+    from agent_core import get_last_session_for_day, today_iso, warmup_weight_for
     from progression import alternatives_for, autoregulate, get_autodeload_flags, suggest_next
     from learned_params import get_param
     from checkin import recovery_score
@@ -506,7 +505,10 @@ def today_program():
     except Exception as e:
         log.warning(f"variation suggestions failed: {e}")
         variations = {}
-    deload_week = should_suggest_deload(workout_log)
+    from mesocycle import apply_block_sets, mesocycle_status
+    block = mesocycle_status(workout_log)
+    deload_week = block["is_deload_week"]
+    block_extra = apply_block_sets(p.get("exercises", []), block["extra_sets"])
     autoflags   = set(get_autodeload_flags())
     deload_week_factor = get_param("deload_week_factor")
     deload_flag_factor = get_param("deload_flag_factor")
@@ -521,7 +523,7 @@ def today_program():
         last_logged = {"day": s.get("day"), "date": s.get("date"),
                        "name": prog.get(s.get("day"), {}).get("name", "")}
     exercises = []
-    for ex in p.get("exercises", []):
+    for ex_i, ex in enumerate(p.get("exercises", [])):
         prev = None
         if last:
             prev = next((e for e in last.get("exercises", []) if e["name"] == ex["name"]), None)
@@ -548,7 +550,8 @@ def today_program():
             suggestion = autoregulate(suggestion, readiness)
         exercises.append({
             "name":          ex["name"],
-            "sets":          ex["sets"],
+            "sets":          ex["sets"] + block_extra[ex_i],
+            "block_extra_sets": block_extra[ex_i],
             "rep_range":     ex["rep_range"],
             "scheme":        ex.get("scheme"),
             "last_weight":   prev.get("weight") if prev else None,
@@ -588,7 +591,8 @@ def today_program():
                     "rotation": [{"day": d0, "name": prog.get(d0, {}).get("name", "")}
                                  for d0 in rotation],
                     "week": week,
-                    "deload": should_suggest_deload(workout_log),
+                    "deload": deload_week,
+                    "block": block,
                     "readiness": readiness,
                     "autoregulated": (not deload_week and readiness is not None
                                       and readiness <= get_param("autoreg_threshold")),
@@ -723,10 +727,40 @@ def _save_progress_photo(b64: str, mime: str = "image/jpeg") -> None:
     from agent_core import _col, today_iso
     col = _col("photos")
     col.insert_one({"date": today_iso(), "mime": mime, "b64": b64})
-    docs = list(col.find())
-    if len(docs) > 60:
-        for d in sorted(docs, key=lambda x: x.get("date", ""))[:len(docs) - 60]:
-            col.delete_one({"_id": d["_id"]})
+    for pid in photos_to_prune(list(col.find({}, {"b64": 0}))):
+        col.delete_one({"_id": pid})
+
+
+PHOTO_MAX = 60
+PHOTO_RECENT_DAYS = 90
+
+
+def photos_to_prune(docs: list[dict]) -> list:
+    """Which photo ids to delete. This used to drop the OLDEST photos past 60
+    — i.e. your day-1 'before' photo went first. Now: the first photo is kept
+    forever, everything from the last 90 days is kept, and older ones thin to
+    one per month. Only if still over the cap do the oldest thinned ones go."""
+    from datetime import timedelta
+    from agent_core import today as _today
+    docs = sorted(docs, key=lambda x: (x.get("date", ""), str(x.get("_id"))))
+    if not docs:
+        return []
+    cutoff = (_today() - timedelta(days=PHOTO_RECENT_DAYS)).isoformat()
+    keep, seen_months, drop = {docs[0]["_id"]}, set(), []
+    for d in docs[1:]:
+        date = d.get("date", "")
+        if date >= cutoff:
+            keep.add(d["_id"])
+        elif date[:7] not in seen_months:
+            seen_months.add(date[:7])
+            keep.add(d["_id"])
+        else:
+            drop.append(d["_id"])
+    kept = [d for d in docs if d["_id"] in keep]
+    excess = len(kept) - PHOTO_MAX
+    if excess > 0:
+        drop += [d["_id"] for d in kept[1:1 + excess]]   # never the first photo
+    return drop
 
 
 @flask_app.route("/photos", methods=["GET", "POST"])
@@ -1986,7 +2020,26 @@ def log_workout():
             item["superset"] = str(e.get("superset"))[:2]
         exercises.append(item)
 
-    session = {"day": day, "date": today_iso(), "exercises": exercises}
+    # Offline sync: a workout saved on the phone without signal carries the
+    # date it was done (accepted up to 14 days back, never in the future) and
+    # a client id, so a retry after a lost reply never logs it twice.
+    from datetime import date as _date, timedelta as _td
+    from agent_core import today as _today
+    log_date = today_iso()
+    try:
+        d0 = _date.fromisoformat(str(data.get("date") or ""))
+        if _today() - _td(days=14) <= d0 <= _today():
+            log_date = d0.isoformat()
+    except ValueError:
+        pass
+    client_id = str(data.get("client_id") or "").strip()[:64]
+    if client_id and any(s0.get("client_id") == client_id
+                         for s0 in load_log().get("sessions", [])):
+        return jsonify({"ok": True, "prs": [], "duplicate": True})
+
+    session = {"day": day, "date": log_date, "exercises": exercises}
+    if client_id:
+        session["client_id"] = client_id
     if data.get("body_weight_kg"):
         session["body_weight_kg"] = data["body_weight_kg"]
     if data.get("duration_min"):
@@ -2411,6 +2464,13 @@ def cron_check():
     outage = ai_outage_message(ai)
     if outage:
         notify(outage)
+    try:
+        from monitor import storage_alert
+        sa = storage_alert()
+        if sa:
+            notify(sa)
+    except Exception as e:
+        log.warning(f"storage check failed: {e}")
     # Once-a-day digest of new app errors (only from the midday run).
     try:
         from errors import daily_digest

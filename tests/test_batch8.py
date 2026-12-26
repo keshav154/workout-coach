@@ -111,9 +111,13 @@ def test_protein_fix_absent_when_met(client, db, profile_doc):
     assert d["protein_fix"] is None
 
 
-def test_deload_week_lighter_than_plateau(client, db, profile_doc):
+def test_deload_week_lighter_than_plateau(client, db, profile_doc, monkeypatch):
+    import mesocycle
     db["profile"].docs["user"] = dict(profile_doc)
-    # exactly 24 sessions -> deload week; last-dated session is Day F so today
+    monkeypatch.setattr(mesocycle, "mesocycle_status", lambda log=None: {
+        "week": 5, "total_weeks": 5, "phase": "deload", "is_deload_week": True,
+        "extra_sets": 0, "focus": "", "weeks_to_deload": 0})
+    # deload week of the block; last-dated session is Day F so today
     # rotates back to Day A. The most recent Day-A session (bench 20.5x12) must
     # come last among Day-A entries so get_last_session_for_day finds it.
     sessions = [{"day": "A", "date": f"2026-06-{(i % 28) + 1:02d}", "exercises": []}

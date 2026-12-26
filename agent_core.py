@@ -788,10 +788,14 @@ def get_consistent_weeks(log: dict, days_per_week: int) -> int:
 
 
 def should_suggest_deload(log: dict) -> bool:
-    """Suggest deload every 24 sessions (~6 weeks of 4x/week training)."""
-    sessions = log.get("sessions", [])
-    count = len(sessions)
-    return count > 0 and count % 24 == 0
+    """True during the deload week of the current training block. (This used
+    to fire only while the session count was an exact multiple of 24 — i.e.
+    for a single workout — and disagreed with the block shown in the UI.)"""
+    from mesocycle import mesocycle_status
+    try:
+        return bool(mesocycle_status(log)["is_deload_week"])
+    except Exception:
+        return False
 
 
 def is_first_session_this_week(log: dict) -> bool:

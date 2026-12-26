@@ -26,6 +26,38 @@ def db_ok() -> bool:
         return False
 
 
+DB_LIMIT_MB = int(os.environ.get("DB_LIMIT_MB", "512"))    # MongoDB Atlas free tier
+DB_WARN_PCT = 80
+
+
+def db_usage() -> dict | None:
+    """How much of the database quota is used. Atlas's free tier stops
+    accepting writes at 512 MB, so a warning comes well before that."""
+    try:
+        st = _col("system").database.command("dbStats")
+        used = float(st.get("storageSize", 0)) + float(st.get("indexSize", 0))
+    except Exception:
+        return None
+    mb = round(used / (1024 * 1024), 1)
+    pct = round(100 * mb / DB_LIMIT_MB) if DB_LIMIT_MB else 0
+    return {"used_mb": mb, "limit_mb": DB_LIMIT_MB, "pct": pct, "warn": pct >= DB_WARN_PCT}
+
+
+def storage_alert() -> str | None:
+    """Once-a-week phone alert when storage passes DB_WARN_PCT."""
+    u = db_usage()
+    if not u or not u["warn"]:
+        return None
+    from agent_core import today
+    wk = today().strftime("%G-W%V")
+    if job_done("storage_alert", wk):
+        return None
+    mark_job_done("storage_alert", wk)
+    return (f"💾 Database is {u['pct']}% full ({u['used_mb']} of {u['limit_mb']} MB). "
+            "At 100% new logs stop saving. Download a full backup (menu) and ask me "
+            "to clear old chat history or photos.")
+
+
 def record_event(name: str) -> None:
     """Heartbeat — record the last time a job (e.g. a cron) ran."""
     try:
@@ -126,6 +158,10 @@ def get_status() -> str:
     ok = db_ok()
     lines.append(f"Database: {'OK' if ok else 'DOWN'}")
     if ok:
+        usage = db_usage()
+        if usage:
+            lines.append(f"  Storage: {usage['used_mb']} MB of {usage['limit_mb']} MB "
+                         f"({usage['pct']}%)" + (" ⚠️ nearly full" if usage["warn"] else ""))
         try:
             lines.append(f"Sessions logged: {len(load_log().get('sessions', []))}")
         except Exception as e:

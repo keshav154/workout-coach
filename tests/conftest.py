@@ -106,7 +106,7 @@ class FakeCol:
         self.rows.append(d)
         return SimpleNamespace(inserted_id=d["_id"])
 
-    def find(self, q=None):
+    def find(self, q=None, projection=None):
         data = [dict(x) for x in list(self.docs.values()) + self.rows
                 if _match(x, q or {})]
         return FakeCursor(data)
