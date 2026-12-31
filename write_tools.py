@@ -191,6 +191,12 @@ WRITE_TOOLS = [
             "undo": {"type": "boolean"}}, "required": ["name"]},
     }},
     {"type": "function", "function": {
+        "name": "skip_habit",
+        "description": "Move one of today's habits to Skipped when the user says they're skipping it today (e.g. 'skipping the walk today, it's raining'). It still counts as not done. Set undo=true to put it back on the to-do list.",
+        "parameters": {"type": "object", "properties": {
+            "name": {"type": "string"}, "undo": {"type": "boolean"}}, "required": ["name"]},
+    }},
+    {"type": "function", "function": {
         "name": "archive_habit",
         "description": "Stop showing a habit but keep its history (e.g. 'drop the screens habit'). Prefer this over remove_habit.",
         "parameters": {"type": "object", "properties": {
@@ -519,6 +525,15 @@ def make_write_tools(ctx: dict) -> dict:
             f"↩️ Habit unticked: {res}" if undo else f"✅ Habit done: {res}")
         return f"SAVED: '{res}' {'unticked' if undo else 'marked done'} for {ds}."
 
+    def skip_habit(name: str, undo: bool = False) -> str:
+        import quests
+        ok, res = quests.set_skip(name, not undo)
+        if not ok:
+            return f"REJECTED: {res}"
+        ctx.setdefault("notes", []).append(("↩️ Back to to-do: " if undo else "⏭️ Skipped today: ") + res)
+        return (f"SAVED: '{res}' is back on today's to-do list." if undo else
+                f"SAVED: '{res}' skipped for today. It still counts as not done for the streak.")
+
     def archive_habit(name: str) -> str:
         import quests
         ok, res = quests.archive_habit(name)
@@ -606,6 +621,7 @@ def make_write_tools(ctx: dict) -> dict:
         "add_library_habits":   add_library_habits,
         "log_habit_done":       log_habit_done,
         "archive_habit":        archive_habit,
+        "skip_habit":           skip_habit,
         "remove_habit":         remove_habit,
         "start_habit_program":  start_habit_program,
         "pause_habits":         pause_habits,

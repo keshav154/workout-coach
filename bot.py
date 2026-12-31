@@ -874,7 +874,10 @@ def habit_toggle():
 @require_auth
 def quests_today():
     import quests
-    v = quests.today_view()
+    d, err = quests.parse_view_date(request.args.get("date"))
+    if not d:
+        return jsonify({"error": err}), 400
+    v = quests.today_view(d)
     v["habits"] = [{k: h[k] for k in ("name", "stat", "kind", "rule", "target", "xp",
                                       "days", "start_week", "status")}
                    for h in quests.all_habits()]
@@ -895,6 +898,17 @@ def quest_toggle():
     import quests
     body = request.json or {}
     ok, res = quests.toggle(body.get("name") or "", body.get("date"))
+    if not ok:
+        return jsonify({"error": res}), 400
+    return jsonify({"ok": True, "quests": quests.today_view()})
+
+
+@flask_app.route("/quest_skip", methods=["POST"])
+@require_auth
+def quest_skip():
+    import quests
+    body = request.json or {}
+    ok, res = quests.set_skip(body.get("name") or "", body.get("skip", True) is not False)
     if not ok:
         return jsonify({"error": res}), 400
     return jsonify({"ok": True, "quests": quests.today_view()})

@@ -7,7 +7,7 @@
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="CoachxKeshav" />
-  <meta name="theme-color" content="#0f1115" />
+  <meta name="theme-color" content="#0c0a08" />
   <script>document.documentElement.setAttribute('data-theme', localStorage.getItem('wc_theme') || 'auto');</script>
   <link rel="manifest" href="/manifest.webmanifest" />
   <link rel="apple-touch-icon" href="/icon.svg" />
@@ -17,20 +17,23 @@
     * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
     :root {
-      --bg:        #0f1115;
-      --fg:        #f2f4f7;
-      --card:      #171a20;
-      --card2:     #1e222a;
-      --muted-bg:  #252a33;
-      --muted:     #98a0ad;
-      --accent:    #ff7a45;
-      --on-accent: #1a0c05;
+      /* Dark: warm near-black with one strong orange accent */
+      --bg:        #0c0a08;
+      --fg:        #f5efe8;
+      --card:      #16130f;
+      --card2:     #1e1a15;
+      --muted-bg:  #2a241d;
+      --muted:     #a39a8f;
+      --accent:    #ff6b1f;
+      --on-accent: #1a0b02;
+      --font-display: "Archivo Black", "Arial Black", "Helvetica Neue", Arial, system-ui, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
       --accent2:   #7c9cff;
       --accent3:   #38bdf8;
       --good:      #34d399;
       --warn:      #fbbf24;
       --danger:    #f87171;
-      --border:    #2a2f39;
+      --border:    #2f2820;
       --border-lit: color-mix(in srgb, var(--accent) 35%, transparent);
       --grid:      #ffffff12;
       --shadow:    0 1px 0 rgba(255,255,255,0.03) inset, 0 6px 18px rgba(0,0,0,0.28);
@@ -646,83 +649,109 @@
     .habit-check.done { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 31%, transparent); }
     .habit-name { flex: 1; font-size: 13px; font-family: var(--font-body); }
     .habit-streak { font-size: 11px; color: var(--accent2); font-weight: 700; }
-    /* -- Daily quests: a game-style panel inside the app's own theme -- */
+    /* -- Daily quests: heavy display type, mono labels, flat outlined cards -- */
     .qx { --q-strength: var(--accent); --q-fuel: var(--warn); --q-recovery: var(--accent3);
           --q-mind: var(--accent2); --q-discipline: var(--good); }
-    .qx-hero { display: grid; grid-template-columns: auto 1fr auto; gap: 14px; align-items: center;
-      padding: 14px; border-radius: 14px; border: 1px solid var(--border-lit);
-      background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 16%, var(--card)) 0%, var(--card) 55%, color-mix(in srgb, var(--accent2) 10%, var(--card)) 100%); }
-    .qx-badge { width: 58px; height: 64px; display: flex; flex-direction: column; align-items: center; justify-content: center;
-      background: linear-gradient(160deg, var(--accent), color-mix(in srgb, var(--accent) 55%, var(--accent2)));
-      color: var(--on-accent); clip-path: polygon(50% 0, 100% 22%, 100% 78%, 50% 100%, 0 78%, 0 22%); }
-    .qx-badge .n { font-size: 24px; font-weight: 800; line-height: 1; }
-    .qx-badge .t { font-size: 9px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .85; }
-    .qx-mid { min-width: 0; }
-    .qx-day { font-size: 20px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
-    .qx-day small { font-size: 12px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
-    .qx-xpbar { height: 8px; border-radius: 4px; background: var(--muted-bg); overflow: hidden; margin: 8px 0 4px; }
-    .qx-xpbar > div { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent), var(--accent2)); }
-    .qx-sub { font-size: 11px; color: var(--muted); }
-    .qx-ring { position: relative; width: 64px; height: 64px; }
-    .qx-ring svg { width: 64px; height: 64px; transform: rotate(-90deg); }
-    .qx-ring .trk { fill: none; stroke: var(--muted-bg); stroke-width: 7; }
-    .qx-ring .fil { fill: none; stroke: var(--good); stroke-width: 7; stroke-linecap: round; transition: stroke-dashoffset .5s ease; }
-    .qx-ring .mid { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
-    .qx-ring .mid b { font-size: 15px; font-weight: 800; }
-    .qx-ring .mid span { font-size: 9px; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
-    .qx-chips { display: flex; gap: 6px; flex-wrap: wrap; margin: 10px 0 4px; }
-    .qx-chip { font-size: 11px; font-weight: 700; padding: 4px 9px; border-radius: 999px; background: var(--card2); border: 1px solid var(--border); }
-    .qx-chip.hot { color: var(--accent); border-color: var(--border-lit); }
-    .qx-banner { font-size: 12px; padding: 10px 12px; border-radius: 12px; background: var(--card2); border: 1px solid var(--border); margin: 10px 0 0; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .qx-group { font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--q-c); margin: 14px 0 6px; display: flex; align-items: center; gap: 6px; }
-    .qx-group::after { content: ""; flex: 1; height: 1px; background: color-mix(in srgb, var(--q-c) 30%, transparent); }
-    .qx-quest { display: flex; align-items: center; gap: 11px; padding: 11px 12px; margin-bottom: 7px; border-radius: 12px;
-      background: var(--card2); border: 1px solid var(--border); border-left: 4px solid var(--q-c); }
-    .qx-quest.done { background: color-mix(in srgb, var(--good) 9%, var(--card2)); }
-    .qx-ico { width: 34px; height: 34px; border-radius: 10px; display: flex; align-items: center; justify-content: center; font-size: 17px; flex-shrink: 0;
-      background: color-mix(in srgb, var(--q-c) 16%, transparent); }
-    .qx-body { flex: 1; min-width: 0; }
-    .qx-name { font-size: 14px; font-weight: 700; line-height: 1.25; }
-    .qx-quest.done .qx-name { color: var(--muted); }
-    .qx-note { font-size: 11px; color: var(--muted); margin-top: 2px; }
-    .qx-xp { font-size: 11px; font-weight: 800; padding: 3px 8px; border-radius: 999px; color: var(--q-c);
-      background: color-mix(in srgb, var(--q-c) 14%, transparent); white-space: nowrap; }
-    .qx-check { width: 30px; height: 30px; border-radius: 50%; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center;
-      font-size: 14px; font-weight: 800; color: transparent; flex-shrink: 0; background: none; padding: 0; cursor: pointer; }
-    .qx-check.on { border-color: var(--good); background: var(--good); color: var(--bg); }
+    .qx .disp { font-family: var(--font-display); font-weight: 900; letter-spacing: -0.02em; }
+    .qx .mono { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .08em; font-size: 10.5px; }
+    .qx-top { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .qx-chip { display: inline-flex; align-items: center; gap: 5px; font-family: var(--font-mono); font-size: 11px; font-weight: 700;
+      padding: 5px 9px; border: 1px solid var(--border); background: var(--card2); color: var(--fg); border-radius: 6px; }
+    .qx-chip.hot { color: var(--accent); border-color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+    .qx-dayrow { display: flex; align-items: flex-end; gap: 10px; margin: 12px 0 2px; }
+    .qx-dayno { font-size: 40px; line-height: .95; text-transform: uppercase; }
+    .qx-dayno small { font-size: 16px; color: var(--muted); font-family: var(--font-body); font-weight: 600; letter-spacing: 0; }
+    .qx-nav { margin-left: auto; display: flex; gap: 6px; }
+    .qx-sq { width: 36px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border-radius: 6px;
+      border: 1px solid var(--border); background: var(--card); color: var(--fg); font-size: 16px; font-weight: 800; cursor: pointer; padding: 0; }
+    .qx-sq:disabled { opacity: .35; cursor: default; }
+    .qx-line { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+    .qx-xpbar { height: 4px; background: var(--muted-bg); border-radius: 2px; overflow: hidden; margin: 6px 0 12px; }
+    .qx-xpbar > div { height: 100%; background: var(--accent); }
+    .qx-tabs { display: flex; gap: 6px; align-items: center; margin: 4px 0 12px; overflow-x: auto; }
+    .qx-tab { font-size: 13px; font-weight: 700; padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border);
+      background: transparent; color: var(--fg); white-space: nowrap; cursor: pointer; }
+    .qx-tab small { font-family: var(--font-mono); font-size: 10px; color: var(--muted); margin-left: 3px; }
+    .qx-tab.on { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+    .qx-tab.on small { color: var(--bg); opacity: .7; }
+    .qx-tabs .qx-sq { margin-left: auto; flex-shrink: 0; }
+    .qx-card { position: relative; overflow: hidden; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 9px;
+      background-color: var(--card2); background-size: cover; background-position: center; min-height: 104px;
+      display: flex; flex-direction: column; justify-content: flex-end; padding: 12px 12px 12px 14px; }
+    .qx-card::before { content: ""; position: absolute; inset: 0;
+      background: linear-gradient(90deg, rgba(10,8,6,.92) 0%, rgba(10,8,6,.72) 55%, rgba(10,8,6,.45) 100%); }
+    .qx-card.noimg::before { background: none; }
+    .qx-card > * { position: relative; }
+    .qx-card.has-img { color: #f5efe8; }
+    .qx-card.done { opacity: .72; }
+    .qx-card .qx-streak { position: absolute; top: 10px; left: 12px; }
+    .qx-card .qx-streak .qx-chip { background: rgba(10,8,6,.6); border-color: color-mix(in srgb, var(--accent) 60%, transparent); color: var(--accent); padding: 3px 7px; }
+    .qx-cname { font-size: 20px; line-height: 1.1; margin-top: 26px; padding-right: 52px; }
+    .qx-meta { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 6px; font-size: 12px; font-weight: 600; opacity: .9; padding-right: 52px; }
+    .qx-meta .sep { width: 1px; height: 11px; background: currentColor; opacity: .35; }
+    .qx-card .qx-check { position: absolute; right: 12px; bottom: 12px; width: 38px; height: 38px; border-radius: 6px;
+      border: 1px solid rgba(245,239,232,.55); background: rgba(245,239,232,.12); color: rgba(245,239,232,.7);
+      font-size: 17px; font-weight: 800; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+    .qx-card.noimg .qx-check { border-color: var(--border); background: var(--card); color: var(--muted); }
+    .qx-check.on { background: var(--good) !important; border-color: var(--good) !important; color: #0c0a08 !important; }
     .qx-check.auto { cursor: default; }
-    .qx-check.nodata { border-style: dashed; }
-    .qx-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
-    .qx-btn { font-size: 12px; font-weight: 700; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--border-lit); background: var(--card2); color: var(--accent); cursor: pointer; }
-    /* Character sheet on the Progress tab */
-    .qx-sheet-top { display: flex; gap: 14px; align-items: center; margin-bottom: 12px; }
-    .qx-stat { display: grid; grid-template-columns: 22px 84px 1fr 30px; align-items: center; gap: 8px; margin: 8px 0; font-size: 12px; }
-    .qx-stat .lbl { font-weight: 700; }
-    .qx-stat .val { text-align: right; font-weight: 800; color: var(--q-c); }
-    .qx-seg { display: grid; grid-template-columns: repeat(10, 1fr); gap: 3px; }
-    .qx-seg i { height: 9px; border-radius: 2px; background: var(--muted-bg); }
-    .qx-seg i.on { background: var(--q-c); }
-    .qx-stat.weak .lbl::after { content: " · weakest"; color: var(--muted); font-weight: 500; }
+    .qx-check.nodata { border-style: dashed !important; }
+    .qx-check:disabled { cursor: default; opacity: .6; }
+    .qx-skip { position: absolute; right: 12px; top: 10px; font-family: var(--font-mono); font-size: 10px; text-transform: uppercase; letter-spacing: .08em;
+      background: none; border: none; color: inherit; opacity: .6; cursor: pointer; padding: 2px; }
+    .qx-pbar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(245,239,232,.12); }
+    .qx-pbar > div { height: 100%; background: var(--accent3); }
+    .qx-empty { text-align: center; color: var(--muted); font-size: 13px; padding: 22px 8px; border: 1px dashed var(--border); border-radius: 10px; }
+    .qx-banner { font-size: 12px; padding: 10px 12px; border-radius: 8px; background: var(--card2); border: 1px solid var(--border); margin: 0 0 10px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .qx-foot { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .qx-btn { font-family: var(--font-mono); text-transform: uppercase; letter-spacing: .06em; font-size: 11px; font-weight: 700; padding: 8px 12px; border-radius: 6px;
+      border: 1px solid var(--accent); background: transparent; color: var(--accent); cursor: pointer; }
+    /* Progress tab */
+    .qx-tiles { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; margin: 10px 0 14px; }
+    .qx-tile2 { padding: 12px 14px; background: var(--card); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); }
+    .qx-tile2:nth-child(2n) { border-right: none; }
+    .qx-tile2:nth-last-child(-n+2) { border-bottom: none; }
+    .qx-tile2 .v { font-size: 26px; margin-top: 4px; }
+    .qx-tile2 .mono, .qx-stat5 .mono { color: var(--muted); }
+    .qx-stats5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-bottom: 6px; }
+    .qx-stat5 { border: 1px solid var(--border); border-radius: 8px; padding: 9px 6px; background: var(--card); text-align: left; position: relative; overflow: hidden; }
+    .qx-stat5.weak { border-color: var(--q-c); }
+    .qx-stat5 .ico { font-size: 13px; }
+    .qx-stat5 .v { font-size: 20px; margin: 4px 0 2px; color: var(--q-c); }
+    .qx-stat5 .bar { position: absolute; left: 0; bottom: 0; height: 3px; background: var(--q-c); }
+    .qx-stat5 .mono { font-size: 9px; }
+    .qx-h { display: flex; align-items: baseline; justify-content: space-between; margin: 16px 0 8px; }
+    .qx-h .disp { font-size: 18px; }
+    .qx-ach { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; }
+    .qx-a { aspect-ratio: 1; border-radius: 10px; border: 1px solid var(--border); background: var(--card);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 4px; text-align: center; }
+    .qx-a .i { font-size: 20px; color: var(--muted); font-family: var(--font-display); }
+    .qx-a.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--card)); }
+    .qx-a.on .i { color: var(--accent); }
+    .qx-a .n { font-size: 9.5px; font-weight: 700; line-height: 1.15; }
     .qx-cal-name { font-size: 12px; font-weight: 600; margin-top: 10px; display: flex; justify-content: space-between; }
     .qx-cal { display: grid; grid-template-columns: repeat(30, 1fr); gap: 3px; margin-top: 4px; }
-    .qx-cal i { display: block; aspect-ratio: 1; border-radius: 50%; background: var(--muted-bg); }
+    .qx-cal i { display: block; aspect-ratio: 1; border-radius: 2px; background: var(--muted-bg); }
     .qx-cal i.done { background: var(--q-c); }
-    .qx-cal i.missed { background: color-mix(in srgb, var(--danger) 45%, transparent); }
+    .qx-cal i.missed, .qx-cal i.skipped { background: color-mix(in srgb, var(--danger) 40%, transparent); }
     .qx-cal i.paused { background: transparent; border: 1px dashed var(--muted); }
     /* Habit program screen and library */
-    .qx-sec { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 14px; margin-bottom: 12px; }
-    .qx-sec h3 { font-size: 15px; font-weight: 800; margin: 0 0 4px; }
-    .qx-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 10px 0; padding-bottom: 2px; }
-    .qx-tab { font-size: 12px; font-weight: 700; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--card2); color: var(--fg); white-space: nowrap; cursor: pointer; }
-    .qx-tab.on { background: var(--q-c); border-color: var(--q-c); color: var(--bg); }
-    .qx-lib { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
-    .qx-tile { display: flex; gap: 10px; padding: 11px; border-radius: 12px; background: var(--card2); border: 1px solid var(--border); border-top: 3px solid var(--q-c); }
-    .qx-tile .qx-body .qx-note { line-height: 1.35; }
-    .qx-add { align-self: flex-start; width: 30px; height: 30px; border-radius: 50%; border: 1px solid var(--q-c); background: none; color: var(--q-c); font-size: 18px; font-weight: 700; cursor: pointer; flex-shrink: 0; padding: 0; }
-    .qx-add.added { background: var(--q-c); color: var(--bg); cursor: default; font-size: 13px; }
+    .qx-sec { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px; margin-bottom: 12px; }
+    .qx-sec h3 { font-family: var(--font-display); font-weight: 900; font-size: 17px; margin: 0 0 4px; }
+    .qx-lib { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+    .qx-lib .qx-card { min-height: 120px; }
+    .qx-lib .qx-cname { font-size: 16px; margin-top: 0; }
+    .qx-lib .qx-note { font-size: 12px; line-height: 1.35; opacity: .85; margin-top: 4px; padding-right: 48px; }
+    .qx-add { position: absolute; right: 12px; bottom: 12px; width: 36px; height: 36px; border-radius: 6px; border: 1px solid var(--accent);
+      background: rgba(10,8,6,.5); color: var(--accent); font-size: 18px; font-weight: 800; cursor: pointer; padding: 0; }
+    .qx-add.added { background: var(--accent); color: var(--on-accent); cursor: default; font-size: 14px; }
+    .qx-mine { display: flex; gap: 10px; align-items: flex-start; padding: 10px 0; border-bottom: 1px solid var(--border); }
+    .qx-mine:last-child { border-bottom: none; }
+    .qx-mine .dot { width: 8px; height: 8px; border-radius: 2px; background: var(--q-c); margin-top: 6px; flex-shrink: 0; }
+    .qx-note { font-size: 11px; color: var(--muted); margin-top: 2px; }
     .q-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
     .q-meta { font-size: 12px; color: var(--muted); }
-    .q-row input, .q-row select { background: var(--card2); color: var(--fg); border: 1px solid var(--border); padding: 7px 8px; font-size: 12px; }
+    .q-row input, .q-row select { background: var(--card2); color: var(--fg); border: 1px solid var(--border); padding: 7px 8px; font-size: 12px; border-radius: 6px; }
 
     /* -- Progress photos -- */
     .ph-compare { display: flex; gap: 8px; margin-bottom: 10px; }
@@ -1522,6 +1551,9 @@
     .wk-sug-val { font-size: 17px !important; margin: 0 !important; letter-spacing: -0.01em; }
     .wk-sug-val span { font-size: 13px !important; }
     .wk-sug-why { font-size: 11.5px !important; margin-top: 2px !important; }
+      /* Display type for headings and big numbers, mono caps for small labels */
+    .stats-title, .ws-h1, .ring-count, .dash-stat .v, .big-stat .val, .dash-greeting { font-family: var(--font-display) !important; font-weight: 900; letter-spacing: -0.015em; }
+    .dash-stat .l, .stat-label, .ring-sub, .dash-card-label, .ws-kpi .l { font-family: var(--font-mono) !important; text-transform: uppercase; letter-spacing: .08em !important; }
   </style>
 </head>
 <body>
@@ -3988,72 +4020,116 @@
   const STAT_LABEL = { strength: 'Strength', fuel: 'Fuel', recovery: 'Recovery', mind: 'Mind', discipline: 'Discipline' };
   const STAT_ICON  = { strength: '💪', fuel: '🥗', recovery: '🌙', mind: '🧠', discipline: '🎯' };
   const qc = st => `--q-c: var(--q-${STAT_LABEL[st] ? st : 'discipline'})`;
-  function questBadgeHtml(lv) {
-    return `<div class="qx-badge"><span class="t">Level</span><span class="n">${esc(lv.level)}</span></div>`;
+  const fmtNum = n => (n == null ? '–' : Number(n).toLocaleString());
+  let questDate = null, questTab = 'todo', questLast = null;
+  function questCardStyle(img, stat) {
+    return img ? `${qc(stat)};background-image:url('${String(img).replace(/'/g, '')}')` : qc(stat);
   }
-  function questRingHtml(earned, possible) {
-    const pct = possible ? Math.min(1, earned / possible) : 0;
-    const c = 2 * Math.PI * 27;
-    return `<div class="qx-ring"><svg viewBox="0 0 64 64"><circle class="trk" cx="32" cy="32" r="27"/>
-      <circle class="fil" cx="32" cy="32" r="27" stroke-dasharray="${c.toFixed(1)}" stroke-dashoffset="${(c * (1 - pct)).toFixed(1)}"/></svg>
-      <div class="mid"><b>${Math.round(pct * 100)}%</b><span>today</span></div></div>`;
+  function questProgressText(it) {
+    const p = it.progress || {};
+    if (!p.target || (p.target === 1 && !p.unit)) return it.status === 'done' ? 'Done' : '0 / 1';
+    return `${fmtNum(p.value)} / ${fmtNum(p.target)}${p.unit ? ' ' + p.unit : ''}`;
   }
   function renderQuestCard(box, q, onChange) {
+    questLast = { box, onChange };
     const pg = q.program || {};
     const lv = q.level || { level: 1, xp: 0, into_level: 0, level_span: 100, next_level_at: 100 };
     const pct = lv.level_span ? Math.round(lv.into_level / lv.level_span * 100) : 0;
-    const dayLine = pg.started && pg.day
-      ? `Day ${esc(pg.day)} <small>of ${esc(pg.length)}</small>`
-      : `${esc(lv.xp)} XP <small>total</small>`;
-    let html = `<div class="qx"><div class="qx-hero">${questBadgeHtml(lv)}
-      <div class="qx-mid"><div class="qx-day">${dayLine}</div>
-        <div class="qx-xpbar"><div style="width:${pct}%"></div></div>
-        <div class="qx-sub">${esc(lv.next_level_at - lv.xp)} XP to level ${esc(lv.level + 1)}</div></div>
-      ${questRingHtml(q.earned || 0, q.possible || 0)}</div>`;
-    const chips = [`<span class="qx-chip hot">🔥 ${esc(q.streak)}-day streak</span>`];
-    if (q.hard_mode) chips.push(`<span class="qx-chip">Hard mode · 🛡 ${esc(q.shields)}</span>`);
-    if (pg.started && pg.next_milestone) chips.push(`<span class="qx-chip">Next milestone: day ${esc(pg.next_milestone)}</span>`);
-    html += `<div class="qx-chips">${chips.join('')}</div>`;
-    if (q.paused) html += `<div class="qx-banner">⏸ Paused until ${esc(q.pause.end)}. Nothing is due and your streak is frozen.</div>`;
-    else if (q.upcoming_pause) html += `<div class="qx-banner">⏸ Pause planned ${esc(q.upcoming_pause.start)} to ${esc(q.upcoming_pause.end)}.</div>`;
-    if (!pg.started) html += `<div class="qx-banner">Start the 66-day program for a day counter and the default quests.
+    const nav = q.nav || {};
+    const left = (q.counts || {}).todo || 0;
+    const line = q.paused ? `Paused until ${q.pause.end}. Your streak is frozen.`
+      : !q.is_today ? (q.date < (nav.today || '') ? 'Looking back.' : 'Coming up.')
+      : left === 0 && (q.items || []).length ? 'Everything done today.' : `${left} left today. ${Math.max(0, Math.ceil(0.7 * q.possible) - q.earned)} XP more keeps the streak.`;
+    const dayLabel = pg.started && pg.day ? `Day ${esc(pg.day)}<small> / ${esc(pg.length)}</small>`
+      : esc(q.is_today ? 'Today' : (q.date || ''));
+    let html = `<div class="qx"><div class="qx-top">
+        <span class="qx-chip hot">🔥 ${esc(q.streak)}</span>
+        <span class="qx-chip">LV ${esc(lv.level)}</span>
+        <span class="qx-chip">✦ ${esc(fmtNum(lv.xp))} XP</span>
+        ${q.hard_mode ? `<span class="qx-chip">🛡 ${esc(q.shields)}</span>` : ''}
+      </div>
+      <div class="qx-dayrow"><div class="qx-dayno disp">${dayLabel}</div>
+        <div class="qx-nav"><button class="qx-sq" data-go="${esc(nav.prev || '')}" ${nav.prev ? '' : 'disabled'} aria-label="Previous day">‹</button>
+        <button class="qx-sq" data-go="${esc(nav.next || '')}" ${nav.next ? '' : 'disabled'} aria-label="Next day">›</button></div></div>
+      <div class="qx-line">${esc(line)}</div>
+      <div class="qx-xpbar" title="${esc(lv.next_level_at - lv.xp)} XP to level ${esc(lv.level + 1)}"><div style="width:${pct}%"></div></div>`;
+    if (q.upcoming_pause && !q.paused) html += `<div class="qx-banner">⏸ Pause planned ${esc(q.upcoming_pause.start)} to ${esc(q.upcoming_pause.end)}.</div>`;
+    if (!pg.started) html += `<div class="qx-banner">Start the 66-day program for a day counter and the default habits.
       <button class="qx-btn" onclick="openQuests()">Set up</button></div>`;
-    html += `<div id="qx-list"></div><div class="qx-foot" id="qx-foot"></div></div>`;
+    const c = q.counts || { todo: 0, done: 0, skipped: 0 };
+    html += `<div class="qx-tabs">
+        <button class="qx-tab${questTab === 'todo' ? ' on' : ''}" data-tab="todo">To-do<small>${esc(c.todo)}</small></button>
+        <button class="qx-tab${questTab === 'done' ? ' on' : ''}" data-tab="done">Done<small>${esc(c.done)}</small></button>
+        <button class="qx-tab${questTab === 'skipped' ? ' on' : ''}" data-tab="skipped">Skipped<small>${esc(c.skipped)}</small></button>
+        <button class="qx-sq" onclick="openQuests('library')" aria-label="Add habits">＋</button></div>
+      <div id="qx-list"></div>`;
+    if (!q.paused && (q.items || []).length && q.perfect) html += `<div class="qx-foot">Perfect day: ${esc(q.earned)} XP plus a 20 XP bonus.</div>`;
+    html += `</div>`;
     box.innerHTML = html;
+    box.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => { questTab = b.dataset.tab; renderQuestCard(box, q, onChange); });
+    box.querySelectorAll('[data-go]').forEach(b => b.onclick = () => { if (b.dataset.go) loadQuestDay(b.dataset.go); });
     const list = box.querySelector('#qx-list') || box;
-    let lastStat = null;
-    (q.paused ? [] : (q.items || [])).forEach(it => {
-      if (it.stat !== lastStat) {
-        const g = document.createElement('div'); g.className = 'qx-group'; g.setAttribute('style', qc(it.stat));
-        g.textContent = STAT_LABEL[it.stat] || it.stat; list.appendChild(g); lastStat = it.stat;
-      }
-      const done = it.status === 'done';
-      const tappable = it.kind === 'manual' || (it.kind === 'auto' && (it.status === 'no_data' || it.source === 'manual'));
-      const note = it.detail || (it.kind === 'auto' ? (it.status === 'no_data' ? 'No data yet, tap to tick' : 'Ticks itself') : '');
-      const row = document.createElement('div');
-      row.className = 'qx-quest' + (done ? ' done' : ''); row.setAttribute('style', qc(it.stat));
-      row.innerHTML = `<div class="qx-ico">${STAT_ICON[it.stat] || '⭐'}</div>
-        <div class="qx-body"><div class="qx-name">${esc(it.name)}</div>${note ? `<div class="qx-note">${esc(note)}</div>` : ''}</div>
-        <span class="qx-xp">+${esc(it.xp)} XP</span>
-        <button class="qx-check${done ? ' on' : ''}${tappable ? '' : ' auto'}${it.status === 'no_data' ? ' nodata' : ''}" aria-label="${done ? 'Done' : 'Mark done'}">✓</button>`;
-      if (tappable) row.querySelector('.qx-check').onclick = async () => { await toggleQuest(it.name); onChange && onChange(); };
-      list.appendChild(row);
-    });
-    const foot = box.querySelector('#qx-foot');
-    if (foot) {
-      let txt = '';
-      if (!q.paused && (q.items || []).length) {
-        const need = Math.ceil(0.7 * q.possible);
-        txt = q.perfect ? `Perfect day: ${q.earned} XP + 20 bonus` : `${q.earned} of ${q.possible} XP · ${Math.max(0, need - q.earned)} more keeps the streak`;
-      }
-      foot.innerHTML = `<span>${esc(txt)}</span><button class="qx-btn" onclick="openQuests('library')">＋ Add habits</button>`;
+    const want = { todo: ['open', 'no_data'], done: ['done'], skipped: ['skipped', 'missed'] }[questTab];
+    const shown = (q.paused ? [] : (q.items || [])).filter(it => want.includes(it.status));
+    const yday = (() => { const x = new Date((nav.today || q.date) + 'T00:00:00'); x.setDate(x.getDate() - 1); return x.toISOString().slice(0, 10); })();
+    const editable = !!q.is_today || (q.date === yday);   // ticks allowed for today and yesterday
+    if (!shown.length) {
+      const msg = q.paused ? 'Paused. Nothing is due.' : questTab === 'todo' ? ((q.items || []).length ? 'Nothing left to do.' : 'No habits due.')
+        : questTab === 'done' ? 'Nothing done yet.' : 'Nothing skipped.';
+      list.innerHTML = `<div class="qx-empty">${esc(msg)}</div>`;
     }
+    shown.forEach(it => {
+      const done = it.status === 'done';
+      const tappable = editable && (it.kind === 'manual' || it.status === 'no_data' || it.source === 'manual' || it.status === 'skipped');
+      const p = it.progress || {};
+      const frac = p.target && p.target > 1 && !done ? Math.max(0, Math.min(1, (p.value || 0) / p.target)) : 0;
+      const card = document.createElement('div');
+      card.className = 'qx-card' + (it.image ? ' has-img' : ' noimg') + (done ? ' done' : '');
+      card.setAttribute('style', questCardStyle(it.image, it.stat));
+      const auto = it.kind === 'auto' && it.status !== 'no_data' ? 'ticks itself' : (it.status === 'no_data' ? 'no data yet' : '');
+      card.innerHTML = `${it.streak ? `<div class="qx-streak"><span class="qx-chip">🔥 ${esc(it.streak)}d</span></div>` : ''}
+        ${q.is_today && it.status !== 'done' && it.status !== 'skipped' ? '<button class="qx-skip" data-act="skip">Skip</button>' : ''}
+        ${q.is_today && it.status === 'skipped' ? '<button class="qx-skip" data-act="unskip">Undo skip</button>' : ''}
+        <div class="qx-cname disp">${esc(it.name)}</div>
+        <div class="qx-meta"><span>⟳ ${esc(it.frequency || 'Daily')}</span><span class="sep"></span>
+          <span>▮ ${esc(it.difficulty || '')}</span><span class="sep"></span>
+          <span>${esc(questProgressText(it))}</span>${auto ? `<span class="sep"></span><span>${esc(auto)}</span>` : ''}
+          <span class="sep"></span><span>+${esc(it.xp)} XP</span></div>
+        <button class="qx-check${done ? ' on' : ''}${tappable ? '' : ' auto'}${it.status === 'no_data' ? ' nodata' : ''}" ${tappable ? '' : 'disabled'} aria-label="${done ? 'Done' : 'Mark done'}">✓</button>
+        ${frac ? `<div class="qx-pbar"><div style="width:${Math.round(frac * 100)}%"></div></div>` : ''}`;
+      if (tappable) card.querySelector('.qx-check').onclick = async () => { await toggleQuest(it.name, q.date); refreshQuests(); };
+      const sk = card.querySelector('[data-act]');
+      if (sk) sk.onclick = async () => { await skipQuest(it.name, sk.dataset.act === 'skip'); refreshQuests(); };
+      list.appendChild(card);
+    });
+  }
+  function refreshQuests() {
+    if (questDate) loadQuestDay(questDate);
+    else if (typeof loadDashboard === 'function') loadDashboard();
+  }
+  async function loadQuestDay(ds) {
+    if (!questLast) return;
+    try {
+      const r = await fetch('/quests?date=' + encodeURIComponent(ds), { headers: authHeaders() });
+      if (!r.ok) return;
+      const q = await r.json();
+      questDate = q.is_today ? null : q.date;
+      renderQuestCard(questLast.box, q, questLast.onChange);
+    } catch {}
   }
   async function toggleQuest(name, date) {
     try {
       await fetch('/quest_toggle', {
         method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ name, date }),
+      });
+    } catch {}
+  }
+  async function skipQuest(name, skip) {
+    try {
+      await fetch('/quest_skip', {
+        method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ name, skip }),
       });
     } catch {}
   }
@@ -4065,24 +4141,36 @@
     try { s = await (await fetch('/quests/stats', { headers: authHeaders() })).json(); } catch { return; }
     if (!s || !s.level || !(s.calendars || []).length) return;   // legacy list stays
     wrap.classList.add('has-content');
-    const lv = s.level;
-    const pct = lv.level_span ? Math.round(lv.into_level / lv.level_span * 100) : 0;
-    let html = `<div class="qx"><div class="qx-sheet-top">${questBadgeHtml(lv)}
-      <div class="qx-mid" style="flex:1"><div class="qx-day">${esc(lv.xp)} XP</div>
-        <div class="qx-xpbar"><div style="width:${pct}%"></div></div>
-        <div class="qx-sub">Streak ${esc(s.streak)} · best ${esc(s.best_streak)}${s.hard_mode ? ' · 🛡 ' + esc(s.shields) : ''}</div></div></div>`;
+    const t = s.tiles || {};
+    let html = `<div class="qx"><div class="qx-top"><span class="qx-chip">LV ${esc(s.level.level)}</span>
+        <span class="qx-chip">${esc(fmtNum(s.level.next_level_at - s.level.xp))} XP to LV ${esc(s.level.level + 1)}</span></div>
+      <div class="qx-tiles">
+        <div class="qx-tile2"><div class="mono">Current streak</div><div class="v disp">${esc(t.streak ?? s.streak)} 🔥</div></div>
+        <div class="qx-tile2"><div class="mono">Best streak</div><div class="v disp">${esc(t.best_streak ?? s.best_streak)}</div></div>
+        <div class="qx-tile2"><div class="mono">Total XP</div><div class="v disp">${esc(fmtNum(t.xp ?? s.level.xp))}</div></div>
+        <div class="qx-tile2"><div class="mono">Perfect days</div><div class="v disp">${esc(t.perfect_days ?? 0)}</div></div>
+      </div><div class="qx-stats5">`;
     (s.stats || []).forEach(st => {
       const v = st.score == null ? 0 : st.score;
-      const on = Math.round(v / 10);
-      const segs = Array.from({ length: 10 }, (_, i) => `<i class="${i < on ? 'on' : ''}"></i>`).join('');
-      html += `<div class="qx-stat${st.label === s.weakest_stat ? ' weak' : ''}" style="${qc(st.stat)}">
-        <span>${STAT_ICON[st.stat] || ''}</span><span class="lbl">${esc(st.label)}</span>
-        <div class="qx-seg">${segs}</div><span class="val">${st.score == null ? '–' : esc(st.score)}</span></div>`;
+      html += `<div class="qx-stat5${st.label === s.weakest_stat ? ' weak' : ''}" style="${qc(st.stat)}">
+        <div class="ico">${STAT_ICON[st.stat] || ''}</div><div class="v disp">${st.score == null ? '–' : esc(st.score)}</div>
+        <div class="mono">${esc(st.label)}</div><div class="bar" style="width:${v}%"></div></div>`;
     });
-    html += `<div class="qx-sub" style="margin-top:4px">Scores are the share of each stat's XP you earned in the last 28 days.</div>`;
+    html += `</div><div class="q-meta">Each stat is the share of its XP you earned in the last 28 days${s.weakest_stat ? '. Weakest: ' + esc(s.weakest_stat) : ''}.</div>`;
+    const ach = s.achievements || [];
+    if (ach.length) {
+      html += `<div class="qx-h"><span class="disp">Achievements</span><span class="mono">${esc(s.achievements_unlocked || 0)} / ${esc(ach.length)}</span></div><div class="qx-ach">`;
+      ach.forEach(a => {
+        html += a.unlocked
+          ? `<div class="qx-a on" title="${esc(a.how)}${a.on ? ' · ' + esc(a.on) : ''}"><div class="i">${esc(a.icon)}</div><div class="n">${esc(a.name)}</div></div>`
+          : `<div class="qx-a" title="${esc(a.how)}"><div class="i">?</div></div>`;
+      });
+      html += `</div>`;
+    }
+    html += `<div class="qx-h"><span class="disp">Last 30 days</span></div>`;
     (s.calendars || []).forEach(c => {
       const done = c.days.filter(x => x.status === 'done').length;
-      html += `<div style="${qc(c.stat)}"><div class="qx-cal-name"><span>${esc(c.name)}</span><span class="qx-sub">${done}/30</span></div>
+      html += `<div style="${qc(c.stat)}"><div class="qx-cal-name"><span>${esc(c.name)}</span><span class="mono">${done}/30</span></div>
         <div class="qx-cal">${c.days.map(x => `<i class="${esc(x.status || '')}" title="${esc(x.date)}"></i>`).join('')}</div></div>`;
     });
     box.innerHTML = html + '</div>';
@@ -4100,18 +4188,18 @@
   function renderLibrary(box, lib) {
     const cats = lib.categories || [];
     if (!cats.find(c => c.key === questLibCat) && cats.length) questLibCat = cats[0].key;
-    const statOf = { fitness: 'strength', fuel: 'fuel', sleep: 'recovery', mind: 'mind', discipline: 'discipline' };
     box.innerHTML = `<div class="qx-tabs">${cats.map(c =>
-      `<button class="qx-tab${c.key === questLibCat ? ' on' : ''}" data-k="${esc(c.key)}" style="${qc(statOf[c.key])}">${esc(c.label)}</button>`).join('')}</div>
+      `<button class="qx-tab${c.key === questLibCat ? ' on' : ''}" data-k="${esc(c.key)}">${esc(c.label)}<small>${esc(c.habits.length)}</small></button>`).join('')}</div>
       <div class="qx-lib"></div>`;
     box.querySelectorAll('.qx-tab').forEach(b => b.onclick = () => { questLibCat = b.dataset.k; renderLibrary(box, lib); });
     const grid = box.querySelector('.qx-lib');
     const cat = cats.find(c => c.key === questLibCat) || { habits: [] };
     cat.habits.forEach(h => {
-      const t = document.createElement('div'); t.className = 'qx-tile'; t.setAttribute('style', qc(h.stat));
-      t.innerHTML = `<div class="qx-ico">${STAT_ICON[h.stat] || '⭐'}</div>
-        <div class="qx-body"><div class="qx-name">${esc(h.name)}</div><div class="qx-note">${esc(h.about)}</div>
-          <div class="qx-note" style="margin-top:6px"><span class="qx-xp">+${esc(h.xp)} XP</span>${h.auto ? ' · ticks itself' : ''}</div></div>
+      const t = document.createElement('div');
+      t.className = 'qx-card' + (h.image ? ' has-img' : ' noimg');
+      t.setAttribute('style', questCardStyle(h.image, h.stat));
+      t.innerHTML = `<div class="qx-cname disp">${esc(h.name)}</div><div class="qx-note">${esc(h.about)}</div>
+        <div class="qx-meta"><span>+${esc(h.xp)} XP</span>${h.auto ? '<span class="sep"></span><span>ticks itself</span>' : ''}</div>
         <button class="qx-add${h.added ? ' added' : ''}" aria-label="${h.added ? 'Added' : 'Add'}">${h.added ? '✓' : '＋'}</button>`;
       if (!h.added) t.querySelector('.qx-add').onclick = async () => {
         const d = await questPost('/quests/library', { ids: [h.id] });
@@ -4162,10 +4250,10 @@
     renderLibrary(document.getElementById('q-lib'), lib || { categories: [] });
     const list = document.getElementById('q-habits');
     (q.habits || []).filter(h => h.status !== 'archived').forEach(h => {
-      const row = document.createElement('div'); row.className = 'qx-quest'; row.setAttribute('style', qc(h.stat));
+      const row = document.createElement('div'); row.className = 'qx-mine'; row.setAttribute('style', qc(h.stat));
       const auto = h.kind === 'auto' ? ` · ticks itself${h.target != null ? ' · target ' + esc(h.target) : ''}` : '';
-      row.innerHTML = `<div class="qx-ico">${STAT_ICON[h.stat] || '⭐'}</div>
-        <div class="qx-body"><div class="qx-name">${esc(h.name)}</div>
+      row.innerHTML = `<div class="dot"></div>
+        <div style="flex:1;min-width:0"><div class="habit-name" style="font-weight:700">${esc(h.name)}</div>
           <div class="qx-note">${esc(STAT_LABEL[h.stat] || h.stat)} · from week ${esc(h.start_week)}${auto}</div>
           <div class="q-row"><input type="number" min="1" max="50" value="${esc(h.xp)}" style="width:56px" title="XP">
           ${h.kind === 'auto' && h.target != null ? `<input type="number" value="${esc(h.target)}" style="width:80px" title="Target">` : ''}
