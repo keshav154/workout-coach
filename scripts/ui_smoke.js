@@ -83,9 +83,12 @@ const MOCK = {
                 { muscle: 'Back', score: 100, state: 'fresh', days_since: null, detrained: true }], day_scores: [] },
   '/mesocycle': { week: 2, total_weeks: 5, phase: 'accumulation', focus: 'ramp' },
   '/habits': { habits: [] },
+  '/quests/library': { categories: [{ key: 'mind', label: 'Mind', habits: [
+      { id: 'read-10', name: 'Read 10 pages', about: 'A book, not a feed.', stat: 'mind', xp: 10, auto: false, added: false },
+      { id: 'sleep-8', name: 'Sleep 8 hours', about: 'From your watch.', stat: 'recovery', xp: 15, auto: true, added: true }] }] },
   '/quests/stats': { level: { level: 3, xp: 420, level_start: 300, next_level_at: 600, into_level: 120, level_span: 300 },
     streak: 4, best_streak: 6, shields: 1, hard_mode: true, weakest_stat: 'Recovery',
-    stats: [{ stat: 'strength', label: 'Strength', score: 90 }, { stat: 'fuel', label: 'Fuel', score: null }],
+    stats: [{ stat: 'strength', label: 'Strength', score: 90 }, { stat: 'fuel', label: 'Fuel', score: null }, { stat: 'mind', label: 'Mind', score: 40 }],
     calendars: [{ name: 'Walk', stat: 'recovery', days: [{ date: '2026-08-16', status: 'done' }, { date: '2026-08-15', status: null }] }],
     history: [], milestones: [], program: {} },
   '/quests': { date: '2026-08-16', items: [], possible: 0, earned: 0, streak: 0, shields: 0, hard_mode: false,

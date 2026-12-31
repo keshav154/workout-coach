@@ -34,9 +34,9 @@ from agent_core import _col, today, today_iso
 
 log = logging.getLogger(__name__)
 
-STATS = ("strength", "fuel", "recovery", "discipline")
-STAT_LABELS = {"strength": "Strength", "fuel": "Fuel",
-               "recovery": "Recovery", "discipline": "Discipline"}
+STATS = ("strength", "fuel", "recovery", "mind", "discipline")
+STAT_LABELS = {"strength": "Strength", "fuel": "Fuel", "recovery": "Recovery",
+               "mind": "Mind", "discipline": "Discipline"}
 
 PROGRAM_LENGTH = 66
 MILESTONES = (7, 21, 33, 50, 66)
@@ -88,6 +88,88 @@ DEFAULT_QUESTS = [
      "xp": 5, "start_week": 6},
 ]
 
+
+
+# Prebuilt habits to pick from, grouped by category. Ordered so the ones that
+# serve building muscle and losing fat on an Indian vegetarian diet come
+# first. Each is a manual habit unless it names an auto rule. "id" is stable
+# so a library habit can be recognised after it's renamed.
+LIBRARY_CATEGORIES = [
+    ("fitness", "Fitness"), ("fuel", "Fuel"), ("sleep", "Sleep and recovery"),
+    ("mind", "Mind"), ("discipline", "Discipline"),
+]
+HABIT_LIBRARY = [
+    # Fitness
+    {"id": "pushups-50", "category": "fitness", "stat": "strength", "xp": 10,
+     "name": "50 push-ups through the day", "about": "Any sets you like, spread across the day. Easy volume for chest and triceps on rest days too."},
+    {"id": "core-10", "category": "fitness", "stat": "strength", "xp": 10,
+     "name": "10-minute core finisher", "about": "Planks, dead bugs or leg raises after training or before bed."},
+    {"id": "zone2-20", "category": "fitness", "stat": "strength", "xp": 15,
+     "name": "20 minutes of easy cardio", "about": "Treadmill walk or jog you could hold a conversation at. Burns fat without hurting recovery."},
+    {"id": "walk-after-dinner", "category": "fitness", "stat": "recovery", "xp": 10,
+     "name": "Walk 15 minutes after dinner", "about": "Helps digestion and blood sugar, and adds steps without a workout."},
+    {"id": "stairs", "category": "fitness", "stat": "strength", "xp": 5,
+     "name": "Take the stairs", "about": "Skip the lift at least once today."},
+    {"id": "dead-hang", "category": "fitness", "stat": "strength", "xp": 5,
+     "name": "1 minute of dead hangs", "about": "Hang from a bar or door frame in a few sets. Builds grip and loosens the shoulders."},
+    {"id": "steps-10k", "category": "fitness", "stat": "recovery", "xp": 15, "rule": "steps_at_least", "target": 10000,
+     "name": "10,000 steps", "about": "Ticks itself from your watch. A step up from the default 8,000."},
+    # Fuel
+    {"id": "protein-breakfast", "category": "fuel", "stat": "fuel", "xp": 10,
+     "name": "Protein with breakfast", "about": "Paneer, curd, sprouts, besan chilla or a whey shake, so the day doesn't start protein-light."},
+    {"id": "veg-two", "category": "fuel", "stat": "fuel", "xp": 10,
+     "name": "Two servings of vegetables", "about": "A bowl of sabzi and a salad both count. Fibre keeps you full on a calorie deficit."},
+    {"id": "no-sugary-drinks", "category": "fuel", "stat": "fuel", "xp": 10,
+     "name": "No sugary drinks", "about": "No soft drinks, packaged juice or sweet chai. Water, black coffee and lemon water are fine."},
+    {"id": "dinner-by-9", "category": "fuel", "stat": "fuel", "xp": 10,
+     "name": "Dinner before 9 PM", "about": "An earlier dinner tends to cut late snacking and helps sleep."},
+    {"id": "fruit-not-dessert", "category": "fuel", "stat": "fuel", "xp": 5,
+     "name": "Fruit instead of dessert", "about": "Swap mithai or ice cream for fruit when you want something sweet."},
+    {"id": "home-cooked", "category": "fuel", "stat": "fuel", "xp": 10,
+     "name": "Only home-cooked meals", "about": "No takeaway today. Makes calories and protein far easier to log."},
+    {"id": "creatine", "category": "fuel", "stat": "fuel", "xp": 5,
+     "name": "Take creatine", "about": "It works by daily use, rest days included."},
+    {"id": "protein-floor", "category": "fuel", "stat": "fuel", "xp": 10, "rule": "protein_at_least_target",
+     "name": "Protein target", "about": "Ticks itself from your logged meals. Same rule as the default protein quest."},
+    # Sleep and recovery
+    {"id": "bedtime-same", "category": "sleep", "stat": "recovery", "xp": 10,
+     "name": "Same bedtime, give or take 30 minutes", "about": "A steady bedtime does more for sleep quality than a long lie-in."},
+    {"id": "no-caffeine-4pm", "category": "sleep", "stat": "recovery", "xp": 10,
+     "name": "No caffeine after 4 PM", "about": "Coffee, tea and pre-workout all count. Caffeine lingers for hours."},
+    {"id": "sleep-8", "category": "sleep", "stat": "recovery", "xp": 15, "rule": "sleep_at_least_hours", "target": 8,
+     "name": "Sleep 8 hours", "about": "Ticks itself from your watch. A step up from the default 7 hours."},
+    {"id": "morning-light", "category": "sleep", "stat": "recovery", "xp": 5,
+     "name": "10 minutes of morning daylight", "about": "Step outside soon after waking. Helps you feel sleepy at night."},
+    {"id": "foam-roll", "category": "sleep", "stat": "recovery", "xp": 5,
+     "name": "Foam roll or stretch after training", "about": "Five minutes on whatever you just trained."},
+    # Mind
+    {"id": "breathe-10", "category": "mind", "stat": "mind", "xp": 10,
+     "name": "10 minutes of meditation or breathing", "about": "Sit quietly and follow your breath, or use any guided session."},
+    {"id": "read-10", "category": "mind", "stat": "mind", "xp": 10,
+     "name": "Read 10 pages", "about": "A book, not a feed."},
+    {"id": "study-30", "category": "mind", "stat": "mind", "xp": 15,
+     "name": "Study for 30 minutes", "about": "A course video, notes or practice questions for whatever you're learning."},
+    {"id": "focus-block", "category": "mind", "stat": "mind", "xp": 10,
+     "name": "One 25-minute focus block", "about": "Phone in another room, one task, a timer."},
+    {"id": "journal-3", "category": "mind", "stat": "mind", "xp": 5,
+     "name": "Write three lines in a journal", "about": "What went well, what didn't, what's next."},
+    {"id": "gratitude", "category": "mind", "stat": "mind", "xp": 5,
+     "name": "Note one thing you're grateful for", "about": "One line is enough."},
+    # Discipline
+    {"id": "no-phone-morning", "category": "discipline", "stat": "discipline", "xp": 10,
+     "name": "No phone for the first 30 minutes", "about": "Start the day before the inbox does."},
+    {"id": "social-30", "category": "discipline", "stat": "discipline", "xp": 10,
+     "name": "Under 30 minutes of social media", "about": "Your phone's screen time page keeps the count."},
+    {"id": "make-bed", "category": "discipline", "stat": "discipline", "xp": 5,
+     "name": "Make the bed", "about": "A small win before anything else."},
+    {"id": "cold-finish", "category": "discipline", "stat": "discipline", "xp": 10,
+     "name": "Finish the shower cold", "about": "The last 30 seconds cold."},
+    {"id": "plan-tomorrow", "category": "discipline", "stat": "discipline", "xp": 5,
+     "name": "Plan tomorrow tonight", "about": "Write down tomorrow's workout and the top two tasks."},
+    {"id": "no-junk", "category": "discipline", "stat": "discipline", "xp": 10,
+     "name": "No packaged snacks", "about": "No chips, namkeen or biscuits today."},
+]
+LIBRARY_BY_ID = {h["id"]: h for h in HABIT_LIBRARY}
 
 # ── Small helpers ─────────────────────────────────────────────────────────────
 def _d(s) -> date | None:
@@ -153,6 +235,7 @@ def _normalise(doc: dict) -> dict:
         "start_week": start_week,
         "status": doc.get("status") or "active",
         "created": doc.get("created"), "archived_on": doc.get("archived_on"),
+        "library_id": doc.get("library_id"),
     }
 
 
@@ -814,6 +897,62 @@ def archive_habit(name: str) -> tuple[bool, str]:
     _col("habits").update_one({"_id": h["name"]},
                               {"$set": {"status": "archived", "archived_on": today_iso()}})
     return True, h["name"]
+
+
+def library_view() -> dict:
+    """The prebuilt habits by category, each marked if it's already active."""
+    habits = all_habits()
+    active_ids = {h["library_id"] for h in habits if h["status"] != "archived" and h.get("library_id")}
+    active_names = {h["name"].lower() for h in habits if h["status"] != "archived"}
+    cats = []
+    for key, label in LIBRARY_CATEGORIES:
+        items = []
+        for h in HABIT_LIBRARY:
+            if h["category"] != key:
+                continue
+            items.append({"id": h["id"], "name": h["name"], "about": h["about"],
+                          "stat": h["stat"], "xp": h["xp"], "auto": bool(h.get("rule")),
+                          "added": h["id"] in active_ids or h["name"].lower() in active_names})
+        cats.append({"key": key, "label": label, "habits": items})
+    return {"categories": cats}
+
+
+def _library_match(ref: str) -> dict | None:
+    ref = (ref or "").strip().lower()
+    if not ref:
+        return None
+    if ref in LIBRARY_BY_ID:
+        return LIBRARY_BY_ID[ref]
+    return (next((h for h in HABIT_LIBRARY if h["name"].lower() == ref), None)
+            or next((h for h in HABIT_LIBRARY if ref in h["name"].lower()), None))
+
+
+def add_from_library(refs: list[str]) -> tuple[list[str], list[str]]:
+    """Add library habits by id or name. Returns (added names, problems).
+    They start today, whatever week the program is in."""
+    added, problems = [], []
+    for ref in refs or []:
+        item = _library_match(ref)
+        if not item:
+            problems.append(f"'{ref}' isn't in the habit library")
+            continue
+        existing = find_habit(item["name"], include_archived=True)
+        if existing and existing["name"].lower() == item["name"].lower():
+            if existing["status"] != "archived":
+                problems.append(f"'{item['name']}' is already tracked")
+                continue
+        fields = {"stat": item["stat"], "xp": item["xp"], "library_id": item["id"],
+                  "start_week": 1, "status": "active", "archived_on": None,
+                  "kind": "auto" if item.get("rule") else "manual"}
+        if item.get("rule"):
+            fields["rule"] = item["rule"]
+        if item.get("target") is not None:
+            fields["target"] = item["target"]
+        if not existing:
+            fields["created"] = today_iso()
+        _col("habits").update_one({"_id": item["name"]}, {"$set": fields}, upsert=True)
+        added.append(item["name"])
+    return added, problems
 
 
 def start_program(start: str | None = None, seed_defaults: bool = True) -> tuple[bool, str]:

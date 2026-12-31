@@ -251,6 +251,18 @@ def query_habit_stats() -> str:
     return quests.format_stats()
 
 
+def browse_habit_library() -> str:
+    import quests
+    lines = ["Prebuilt habits (add with add_library_habits):"]
+    for c in quests.library_view()["categories"]:
+        lines.append(f"{c['label']}:")
+        for h in c["habits"]:
+            tag = " [already tracked]" if h["added"] else ""
+            auto = " [ticks itself]" if h["auto"] else ""
+            lines.append(f"- {h['name']} ({h['xp']} XP){auto}{tag}: {h['about']}")
+    return "\n".join(lines)
+
+
 TOOLS = [
     {"type": "function", "function": {
         "name": "query_habits_today",
@@ -258,8 +270,13 @@ TOOLS = [
         "parameters": {"type": "object", "properties": {}},
     }},
     {"type": "function", "function": {
+        "name": "browse_habit_library",
+        "description": "List the prebuilt habit library by category (fitness, fuel, sleep and recovery, mind, discipline), marking those already tracked. Use when the user wants habit ideas or asks what habits they can add.",
+        "parameters": {"type": "object", "properties": {}},
+    }},
+    {"type": "function", "function": {
         "name": "query_habit_stats",
-        "description": "Habit progress: level, total XP, streak, hard-mode shields, program day and the four stat scores (Strength, Fuel, Recovery, Discipline over 28 days).",
+        "description": "Habit progress: level, total XP, streak, hard-mode shields, program day and the five stat scores (Strength, Fuel, Recovery, Mind, Discipline over 28 days).",
         "parameters": {"type": "object", "properties": {}},
     }},
     {"type": "function", "function": {
@@ -334,6 +351,7 @@ TOOLS = [
 TOOL_IMPLS = {
     "query_habits_today":      query_habits_today,
     "query_habit_stats":       query_habit_stats,
+    "browse_habit_library":    browse_habit_library,
     "query_today_workout":     query_today_workout,
     "lookup_food_macros":      lookup_food_macros,
     "query_workouts":          query_workouts,

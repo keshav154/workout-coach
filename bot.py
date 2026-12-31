@@ -921,6 +921,22 @@ def quests_program():
     return jsonify({"ok": True, "message": res, "quests": quests.today_view()})
 
 
+@flask_app.route("/quests/library", methods=["GET", "POST"])
+@require_auth
+def quests_library():
+    import quests
+    if request.method == "POST":
+        ids = (request.json or {}).get("ids") or []
+        if not isinstance(ids, list):
+            return jsonify({"error": "ids must be a list"}), 400
+        added, problems = quests.add_from_library([str(i) for i in ids][:20])
+        if not added:
+            return jsonify({"error": "; ".join(problems) or "nothing to add"}), 400
+        return jsonify({"ok": True, "added": added, "problems": problems,
+                        "library": quests.library_view()})
+    return jsonify(quests.library_view())
+
+
 @flask_app.route("/quests/habit", methods=["POST"])
 @require_auth
 def quests_habit():
