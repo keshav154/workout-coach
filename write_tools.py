@@ -156,13 +156,20 @@ WRITE_TOOLS = [
     }},
     {"type": "function", "function": {
         "name": "add_habit",
-        "description": "Start tracking a daily habit (a quest) when the user asks (e.g. 'track drinking 3L water daily', 'add a habit: 10 min walk after dinner, recovery, 10 XP'). Keep the name short. Optional: stat (strength/fuel/recovery/discipline, default discipline), xp (1-50, default 10), days ('every day', 'weekdays', 'mon wed fri').",
+        "description": "Start tracking a daily habit (a quest) when the user asks (e.g. 'track drinking 3L water daily', 'add a habit: 10 min walk after dinner, recovery, 10 XP'). Keep the name short. Optional: stat (strength/fuel/recovery/mind/discipline, default discipline), xp (1-50, default 10), days ('every day', 'weekdays', 'mon wed fri').",
         "parameters": {"type": "object", "properties": {
             "name": {"type": "string", "description": "short habit name, e.g. '3L water'"},
-            "stat": {"type": "string", "enum": ["strength", "fuel", "recovery", "discipline"]},
+            "stat": {"type": "string", "enum": ["strength", "fuel", "recovery", "mind", "discipline"]},
             "xp": {"type": "integer", "description": "XP per day, 1-50"},
             "days": {"type": "string", "description": "which weekdays, e.g. 'weekdays' or 'mon wed fri'"}},
             "required": ["name"]},
+    }},
+    {"type": "function", "function": {
+        "name": "add_library_habits",
+        "description": "Add one or more prebuilt habits from the habit library when the user picks them (e.g. 'add no caffeine after 4 and read 10 pages'). Call browse_habit_library first if you need the names. Pass names or ids.",
+        "parameters": {"type": "object", "properties": {
+            "habits": {"type": "array", "items": {"type": "string"}}},
+            "required": ["habits"]},
     }},
     {"type": "function", "function": {
         "name": "update_habit",
@@ -170,7 +177,7 @@ WRITE_TOOLS = [
         "parameters": {"type": "object", "properties": {
             "name": {"type": "string"},
             "target": {"type": "number", "description": "new target, e.g. 10000 steps or 7.5 hours"},
-            "stat": {"type": "string", "enum": ["strength", "fuel", "recovery", "discipline"]},
+            "stat": {"type": "string", "enum": ["strength", "fuel", "recovery", "mind", "discipline"]},
             "xp": {"type": "integer"},
             "days": {"type": "string"}},
             "required": ["name"]},
@@ -182,6 +189,12 @@ WRITE_TOOLS = [
             "name": {"type": "string"},
             "day": {"type": "string", "enum": ["today", "yesterday"]},
             "undo": {"type": "boolean"}}, "required": ["name"]},
+    }},
+    {"type": "function", "function": {
+        "name": "skip_habit",
+        "description": "Move one of today's habits to Skipped when the user says they're skipping it today (e.g. 'skipping the walk today, it's raining'). It still counts as not done. Set undo=true to put it back on the to-do list.",
+        "parameters": {"type": "object", "properties": {
+            "name": {"type": "string"}, "undo": {"type": "boolean"}}, "required": ["name"]},
     }},
     {"type": "function", "function": {
         "name": "archive_habit",
@@ -467,6 +480,17 @@ def make_write_tools(ctx: dict) -> dict:
         ctx.setdefault("notes", []).append(f"✅ Now tracking habit: {res}")
         return f"SAVED: now tracking daily habit '{res}'. Current habits: {', '.join(_habit_names())}"
 
+    def add_library_habits(habits: list | None = None) -> str:
+        import quests
+        added, problems = quests.add_from_library(list(habits or []))
+        if not added:
+            return "REJECTED: " + ("; ".join(problems) or "no habits given") + "."
+        ctx.setdefault("notes", []).append("✅ Added habits: " + ", ".join(added))
+        out = "SAVED: added " + ", ".join(added) + " (they start today)."
+        if problems:
+            out += " Not added: " + "; ".join(problems) + "."
+        return out
+
     def update_habit(name: str, target: float | None = None, stat: str | None = None,
                      xp: int | None = None, days: str | None = None) -> str:
         import quests
@@ -500,6 +524,15 @@ def make_write_tools(ctx: dict) -> dict:
         ctx.setdefault("notes", []).append(
             f"↩️ Habit unticked: {res}" if undo else f"✅ Habit done: {res}")
         return f"SAVED: '{res}' {'unticked' if undo else 'marked done'} for {ds}."
+
+    def skip_habit(name: str, undo: bool = False) -> str:
+        import quests
+        ok, res = quests.set_skip(name, not undo)
+        if not ok:
+            return f"REJECTED: {res}"
+        ctx.setdefault("notes", []).append(("↩️ Back to to-do: " if undo else "⏭️ Skipped today: ") + res)
+        return (f"SAVED: '{res}' is back on today's to-do list." if undo else
+                f"SAVED: '{res}' skipped for today. It still counts as not done for the streak.")
 
     def archive_habit(name: str) -> str:
         import quests
@@ -585,8 +618,10 @@ def make_write_tools(ctx: dict) -> dict:
         "log_water":            log_water,
         "add_habit":            add_habit,
         "update_habit":         update_habit,
+        "add_library_habits":   add_library_habits,
         "log_habit_done":       log_habit_done,
         "archive_habit":        archive_habit,
+        "skip_habit":           skip_habit,
         "remove_habit":         remove_habit,
         "start_habit_program":  start_habit_program,
         "pause_habits":         pause_habits,

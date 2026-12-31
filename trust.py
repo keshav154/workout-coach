@@ -21,7 +21,7 @@ BACKUP_COLLECTIONS = ["profile", "workout_log", "memory", "expenses", "budget",
                       # added later — were silently missing from backups:
                       "learned_params", "interventions", "recipes", "barcodes",
                       "food_cache", "auto_flags", "spend_days",
-                      "habit_program", "habit_days"]
+                      "habit_program", "habit_days", "habit_skips"]
 # Deliberately NOT backed up: secrets (passkeys, push_subs, settings holds the
 # VAPID private key) and disposable caches/state (briefings, system,
 # scheduler_runs, tool_usage, alerts_state).

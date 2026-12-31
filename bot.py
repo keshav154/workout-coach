@@ -874,7 +874,10 @@ def habit_toggle():
 @require_auth
 def quests_today():
     import quests
-    v = quests.today_view()
+    d, err = quests.parse_view_date(request.args.get("date"))
+    if not d:
+        return jsonify({"error": err}), 400
+    v = quests.today_view(d)
     v["habits"] = [{k: h[k] for k in ("name", "stat", "kind", "rule", "target", "xp",
                                       "days", "start_week", "status")}
                    for h in quests.all_habits()]
@@ -900,6 +903,17 @@ def quest_toggle():
     return jsonify({"ok": True, "quests": quests.today_view()})
 
 
+@flask_app.route("/quest_skip", methods=["POST"])
+@require_auth
+def quest_skip():
+    import quests
+    body = request.json or {}
+    ok, res = quests.set_skip(body.get("name") or "", body.get("skip", True) is not False)
+    if not ok:
+        return jsonify({"error": res}), 400
+    return jsonify({"ok": True, "quests": quests.today_view()})
+
+
 @flask_app.route("/quests/program", methods=["POST"])
 @require_auth
 def quests_program():
@@ -919,6 +933,22 @@ def quests_program():
     if not ok:
         return jsonify({"error": res}), 400
     return jsonify({"ok": True, "message": res, "quests": quests.today_view()})
+
+
+@flask_app.route("/quests/library", methods=["GET", "POST"])
+@require_auth
+def quests_library():
+    import quests
+    if request.method == "POST":
+        ids = (request.json or {}).get("ids") or []
+        if not isinstance(ids, list):
+            return jsonify({"error": "ids must be a list"}), 400
+        added, problems = quests.add_from_library([str(i) for i in ids][:20])
+        if not added:
+            return jsonify({"error": "; ".join(problems) or "nothing to add"}), 400
+        return jsonify({"ok": True, "added": added, "problems": problems,
+                        "library": quests.library_view()})
+    return jsonify(quests.library_view())
 
 
 @flask_app.route("/quests/habit", methods=["POST"])

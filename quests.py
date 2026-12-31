@@ -34,9 +34,9 @@ from agent_core import _col, today, today_iso
 
 log = logging.getLogger(__name__)
 
-STATS = ("strength", "fuel", "recovery", "discipline")
-STAT_LABELS = {"strength": "Strength", "fuel": "Fuel",
-               "recovery": "Recovery", "discipline": "Discipline"}
+STATS = ("strength", "fuel", "recovery", "mind", "discipline")
+STAT_LABELS = {"strength": "Strength", "fuel": "Fuel", "recovery": "Recovery",
+               "mind": "Mind", "discipline": "Discipline"}
 
 PROGRAM_LENGTH = 66
 MILESTONES = (7, 21, 33, 50, 66)
@@ -88,6 +88,133 @@ DEFAULT_QUESTS = [
      "xp": 5, "start_week": 6},
 ]
 
+
+
+# Prebuilt habits to pick from, grouped by category. Ordered so the ones that
+# serve building muscle and losing fat on an Indian vegetarian diet come
+# first. Each is a manual habit unless it names an auto rule. "id" is stable
+# so a library habit can be recognised after it's renamed.
+LIBRARY_CATEGORIES = [
+    ("fitness", "Fitness"), ("fuel", "Fuel"), ("sleep", "Sleep and recovery"),
+    ("mind", "Mind"), ("discipline", "Discipline"),
+]
+HABIT_LIBRARY = [
+    # Fitness
+    {"id": "pushups-50", "category": "fitness", "stat": "strength", "xp": 10,
+     "name": "50 push-ups through the day", "about": "Any sets you like, spread across the day. Easy volume for chest and triceps on rest days too."},
+    {"id": "core-10", "category": "fitness", "stat": "strength", "xp": 10,
+     "name": "10-minute core finisher", "about": "Planks, dead bugs or leg raises after training or before bed."},
+    {"id": "zone2-20", "category": "fitness", "stat": "strength", "xp": 15,
+     "name": "20 minutes of easy cardio", "about": "Treadmill walk or jog you could hold a conversation at. Burns fat without hurting recovery."},
+    {"id": "walk-after-dinner", "category": "fitness", "stat": "recovery", "xp": 10,
+     "name": "Walk 15 minutes after dinner", "about": "Helps digestion and blood sugar, and adds steps without a workout."},
+    {"id": "stairs", "category": "fitness", "stat": "strength", "xp": 5,
+     "name": "Take the stairs", "about": "Skip the lift at least once today."},
+    {"id": "dead-hang", "category": "fitness", "stat": "strength", "xp": 5,
+     "name": "1 minute of dead hangs", "about": "Hang from a bar or door frame in a few sets. Builds grip and loosens the shoulders."},
+    {"id": "steps-10k", "category": "fitness", "stat": "recovery", "xp": 15, "rule": "steps_at_least", "target": 10000,
+     "name": "10,000 steps", "about": "Ticks itself from your watch. A step up from the default 8,000."},
+    # Fuel
+    {"id": "protein-breakfast", "category": "fuel", "stat": "fuel", "xp": 10,
+     "name": "Protein with breakfast", "about": "Paneer, curd, sprouts, besan chilla or a whey shake, so the day doesn't start protein-light."},
+    {"id": "veg-two", "category": "fuel", "stat": "fuel", "xp": 10,
+     "name": "Two servings of vegetables", "about": "A bowl of sabzi and a salad both count. Fibre keeps you full on a calorie deficit."},
+    {"id": "no-sugary-drinks", "category": "fuel", "stat": "fuel", "xp": 10,
+     "name": "No sugary drinks", "about": "No soft drinks, packaged juice or sweet chai. Water, black coffee and lemon water are fine."},
+    {"id": "dinner-by-9", "category": "fuel", "stat": "fuel", "xp": 10,
+     "name": "Dinner before 9 PM", "about": "An earlier dinner tends to cut late snacking and helps sleep."},
+    {"id": "fruit-not-dessert", "category": "fuel", "stat": "fuel", "xp": 5,
+     "name": "Fruit instead of dessert", "about": "Swap mithai or ice cream for fruit when you want something sweet."},
+    {"id": "home-cooked", "category": "fuel", "stat": "fuel", "xp": 10,
+     "name": "Only home-cooked meals", "about": "No takeaway today. Makes calories and protein far easier to log."},
+    {"id": "creatine", "category": "fuel", "stat": "fuel", "xp": 5,
+     "name": "Take creatine", "about": "It works by daily use, rest days included."},
+    {"id": "protein-floor", "category": "fuel", "stat": "fuel", "xp": 10, "rule": "protein_at_least_target",
+     "name": "Protein target", "about": "Ticks itself from your logged meals. Same rule as the default protein quest."},
+    # Sleep and recovery
+    {"id": "bedtime-same", "category": "sleep", "stat": "recovery", "xp": 10,
+     "name": "Same bedtime, give or take 30 minutes", "about": "A steady bedtime does more for sleep quality than a long lie-in."},
+    {"id": "no-caffeine-4pm", "category": "sleep", "stat": "recovery", "xp": 10,
+     "name": "No caffeine after 4 PM", "about": "Coffee, tea and pre-workout all count. Caffeine lingers for hours."},
+    {"id": "sleep-8", "category": "sleep", "stat": "recovery", "xp": 15, "rule": "sleep_at_least_hours", "target": 8,
+     "name": "Sleep 8 hours", "about": "Ticks itself from your watch. A step up from the default 7 hours."},
+    {"id": "morning-light", "category": "sleep", "stat": "recovery", "xp": 5,
+     "name": "10 minutes of morning daylight", "about": "Step outside soon after waking. Helps you feel sleepy at night."},
+    {"id": "foam-roll", "category": "sleep", "stat": "recovery", "xp": 5,
+     "name": "Foam roll or stretch after training", "about": "Five minutes on whatever you just trained."},
+    # Mind
+    {"id": "breathe-10", "category": "mind", "stat": "mind", "xp": 10,
+     "name": "10 minutes of meditation or breathing", "about": "Sit quietly and follow your breath, or use any guided session."},
+    {"id": "read-10", "category": "mind", "stat": "mind", "xp": 10,
+     "name": "Read 10 pages", "about": "A book, not a feed."},
+    {"id": "study-30", "category": "mind", "stat": "mind", "xp": 15,
+     "name": "Study for 30 minutes", "about": "A course video, notes or practice questions for whatever you're learning."},
+    {"id": "focus-block", "category": "mind", "stat": "mind", "xp": 10,
+     "name": "One 25-minute focus block", "about": "Phone in another room, one task, a timer."},
+    {"id": "journal-3", "category": "mind", "stat": "mind", "xp": 5,
+     "name": "Write three lines in a journal", "about": "What went well, what didn't, what's next."},
+    {"id": "gratitude", "category": "mind", "stat": "mind", "xp": 5,
+     "name": "Note one thing you're grateful for", "about": "One line is enough."},
+    # Discipline
+    {"id": "no-phone-morning", "category": "discipline", "stat": "discipline", "xp": 10,
+     "name": "No phone for the first 30 minutes", "about": "Start the day before the inbox does."},
+    {"id": "social-30", "category": "discipline", "stat": "discipline", "xp": 10,
+     "name": "Under 30 minutes of social media", "about": "Your phone's screen time page keeps the count."},
+    {"id": "make-bed", "category": "discipline", "stat": "discipline", "xp": 5,
+     "name": "Make the bed", "about": "A small win before anything else."},
+    {"id": "cold-finish", "category": "discipline", "stat": "discipline", "xp": 10,
+     "name": "Finish the shower cold", "about": "The last 30 seconds cold."},
+    {"id": "plan-tomorrow", "category": "discipline", "stat": "discipline", "xp": 5,
+     "name": "Plan tomorrow tonight", "about": "Write down tomorrow's workout and the top two tasks."},
+    {"id": "no-junk", "category": "discipline", "stat": "discipline", "xp": 10,
+     "name": "No packaged snacks", "about": "No chips, namkeen or biscuits today."},
+]
+LIBRARY_BY_ID = {h["id"]: h for h in HABIT_LIBRARY}
+
+
+# Card backgrounds. Free photos under the Unsplash License, loaded from
+# Unsplash's image CDN (their guidelines ask apps to hotlink). If one can't
+# load, for example offline, the card falls back to its plain colour.
+# Sources and photographers are listed in IMAGE_CREDITS.md.
+_UNSPLASH = "https://images.unsplash.com/{id}?w=720&q=55&auto=format&fit=crop"
+CARD_IMAGES = {
+    "weights":  {"id": "photo-1589579234096-25cb6b83e021", "by": "Nathan Dumlao",
+                 "page": "https://unsplash.com/photos/red-and-silver-dumbbell-on-black-surface-jlf9QyI250Y"},
+    "run":      {"id": "photo-1730652128205-f5e98e542786", "by": "Christian Lue",
+                 "page": "https://unsplash.com/photos/a-person-running-on-a-track-at-night-iwEw3szy-A0"},
+    "food":     {"id": "photo-1606756790138-261d2b21cd75", "by": "Eiliv Aceron",
+                 "page": "https://unsplash.com/photos/cooked-food-on-black-ceramic-bowls-w0JzqJZYX_E"},
+    "water":    {"id": "photo-1705838942238-f5548a29bd3a", "by": "Yosafat Herdian",
+                 "page": "https://unsplash.com/photos/a-glass-filled-with-water-on-top-of-a-table-6Y9r3gw3VWE"},
+    "sleep":    {"id": "photo-1742612246521-f313404fdd27", "by": "Allen Y",
+                 "page": "https://unsplash.com/photos/an-unmade-bed-in-a-dark-quiet-bedroom-Mb1cVr467w4"},
+    "stretch":  {"id": "photo-1758599879666-d5a66a02225e", "by": "Vitaly Gariev",
+                 "page": "https://unsplash.com/photos/man-in-white-shirt-twists-body-on-yoga-mat--YZ2SpbhYqE"},
+    "book":     {"id": "photo-1707581785908-40cd3e2ee7a8", "by": "Karmishth Tandel",
+                 "page": "https://unsplash.com/photos/an-open-book-with-a-glowing-light-on-top-of-it-TCC_ODkdRJc"},
+    "sunrise":  {"id": "photo-1780042426982-cb794203ea1d", "by": "Pascal Debrunner",
+                 "page": "https://unsplash.com/photos/mountain-peaks-glowing-orange-at-sunset-under-a-dark-sky-V7EgUtCnvLY"},
+}
+_STAT_IMAGE = {"strength": "weights", "fuel": "food", "recovery": "sleep",
+               "mind": "book", "discipline": "sunrise"}
+_RULE_IMAGE = {"water_at_least_goal": "water", "steps_at_least": "run",
+               "sleep_at_least_hours": "sleep", "workout_logged_or_rest": "weights"}
+_NAME_IMAGE = (("walk", "run"), ("cardio", "run"), ("run", "run"), ("step", "run"),
+               ("stretch", "stretch"), ("mobility", "stretch"), ("foam", "stretch"),
+               ("yoga", "stretch"), ("water", "water"), ("sleep", "sleep"),
+               ("bed", "sleep"), ("read", "book"), ("study", "book"),
+               ("journal", "book"), ("daylight", "sunrise"))
+
+
+def card_image(h: dict) -> str | None:
+    """URL of the background photo for a habit's card."""
+    key = _RULE_IMAGE.get(h.get("rule") or "")
+    if not key:
+        low = (h.get("name") or "").lower()
+        key = next((k for word, k in _NAME_IMAGE if word in low), None)
+    key = key or _STAT_IMAGE.get(h.get("stat") or "", "sunrise")
+    img = CARD_IMAGES.get(key)
+    return _UNSPLASH.format(id=img["id"]) if img else None
 
 # ── Small helpers ─────────────────────────────────────────────────────────────
 def _d(s) -> date | None:
@@ -153,6 +280,7 @@ def _normalise(doc: dict) -> dict:
         "start_week": start_week,
         "status": doc.get("status") or "active",
         "created": doc.get("created"), "archived_on": doc.get("archived_on"),
+        "library_id": doc.get("library_id"),
     }
 
 
@@ -378,6 +506,53 @@ def _manual_done(ds: str) -> set:
     return {l.get("name") for l in _col("habit_log").find({"date": ds}) if l.get("name")}
 
 
+def _skipped(ds: str) -> set:
+    return {l.get("name") for l in _col("habit_skips").find({"date": ds}) if l.get("name")}
+
+
+_DAY_SHORT = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+
+
+def frequency_label(h: dict) -> str:
+    days = h.get("days") or list(range(7))
+    if len(days) == 7:
+        return "Daily"
+    if days == [0, 1, 2, 3, 4]:
+        return "Weekdays"
+    if days == [5, 6]:
+        return "Weekends"
+    if len(days) <= 3:
+        return " ".join(_DAY_SHORT[d] for d in days)
+    return f"{len(days)}x/week"
+
+
+def difficulty_label(h: dict) -> str:
+    xp = int(h.get("xp") or DEFAULT_XP)
+    return "Easy" if xp <= 5 else ("Medium" if xp <= 10 else "Hard")
+
+
+_RULE_UNIT = {"protein_at_least_target": "g", "water_at_least_goal": "L",
+              "calories_within_pct": "kcal", "meals_logged": "meals",
+              "steps_at_least": "steps", "sleep_at_least_hours": "h"}
+
+
+def _progress(h: dict, state: str, value, data) -> dict:
+    """{value, target, unit} for the progress line, e.g. 6200 / 8000 steps."""
+    rule = h.get("rule")
+    if not rule or rule == "workout_logged_or_rest":
+        return {"value": 1 if state == "done" else 0, "target": 1, "unit": ""}
+    target = h.get("target")
+    if rule == "protein_at_least_target":
+        target = (data.targets() or {}).get("protein")
+    elif rule == "calories_within_pct":
+        target = (data.targets() or {}).get("calories")
+    elif rule == "water_at_least_goal":
+        w = data.water() or (0, 0)
+        return {"value": round((w[0] or 0) / 1000, 1), "target": round((w[1] or 0) / 1000, 1), "unit": "L"}
+    v = value if isinstance(value, (int, float)) else 0
+    return {"value": v, "target": target, "unit": _RULE_UNIT.get(rule, "")}
+
+
 def evaluate_day(d: date, program: dict | None = None,
                  habits: list[dict] | None = None, shared: dict | None = None) -> dict:
     """Per-habit results for one date. Does not write anything."""
@@ -387,6 +562,7 @@ def evaluate_day(d: date, program: dict | None = None,
     paused = is_paused(d, program)
     data = _DayData(d, shared)
     manual = _manual_done(ds)
+    skipped = _skipped(ds)
     items = []
     pool = ([h for h in habits if h["kind"] == "auto" and h["status"] != "archived"]
             if paused else scheduled_habits(d, program, habits))
@@ -399,14 +575,17 @@ def evaluate_day(d: date, program: dict | None = None,
         else:
             state, value = ("done" if h["name"] in manual else "open"), None
             source = "manual"
-        if state == "open" and past:
-            state = "missed"
-        if state == "no_data" and past:
+        if state in ("open", "no_data") and h["name"] in skipped:
+            state = "skipped"
+        if state in ("open", "no_data") and past:
             state = "missed"
         items.append({
             "name": h["name"], "stat": h["stat"], "kind": h["kind"], "xp": h["xp"],
             "status": state, "source": source if state == "done" else None,
             "detail": _detail(h, value, data) if h["kind"] == "auto" else "",
+            "frequency": frequency_label(h), "difficulty": difficulty_label(h),
+            "progress": _progress(h, state, value, data),
+            "image": card_image(h),
         })
     if paused:
         # Paused: nothing is due, but anything logged still earns its XP.
@@ -582,8 +761,19 @@ def today_view(d: date | None = None) -> dict:
     pause = next((p for p in program["pauses"] if p["start"] <= _iso(d) <= p["end"]), None)
     upcoming = next((p for p in sorted(program["pauses"], key=lambda p: p["start"])
                      if p["start"] > _iso(d)), None)
+    streaks = habit_streaks(docs, d, res)
+    for i in res["items"]:
+        i["streak"] = streaks.get(i["name"], 0)
+    lo, hi = view_range(program)
+    counts = {"todo": sum(1 for i in res["items"] if i["status"] in ("open", "no_data")),
+              "done": sum(1 for i in res["items"] if i["status"] == "done"),
+              "skipped": sum(1 for i in res["items"] if i["status"] in ("skipped", "missed"))}
     return {
-        "date": _iso(d),
+        "date": _iso(d), "is_today": d == today(),
+        "nav": {"prev": _iso(d - timedelta(days=1)) if d > lo else None,
+                "next": _iso(d + timedelta(days=1)) if d < hi else None,
+                "today": _iso(today())},
+        "counts": counts, "total_xp": state["total"] + (live_xp if d == today() else 0),
         "items": res["items"], "possible": res["possible"], "earned": res["earned"],
         "perfect": res["perfect"], "counted": res["counted"],
         "streak": streak, "best_streak": max(state["best"], streak),
@@ -600,6 +790,124 @@ def today_view(d: date | None = None) -> dict:
         },
         "level": level_info(total),
     }
+
+
+def view_range(program: dict | None = None) -> tuple[date, date]:
+    """Dates the day switcher can show: from the program start (or the first
+    use, or 30 days back) to a week ahead."""
+    program = program or get_program()
+    t = today()
+    doc = _col("habit_program").find_one({"_id": "program"}) or {}
+    starts = [x for x in (_d(program.get("start_date")), _d(doc.get("since"))) if x]
+    lo = max(min(starts) if starts else t, t - timedelta(days=SETTLE_WINDOW_DAYS))
+    return min(lo, t), t + timedelta(days=7)
+
+
+def parse_view_date(ds: str | None) -> tuple[date | None, str]:
+    if not ds:
+        return today(), ""
+    d = _d(ds)
+    if not d:
+        return None, "Use a YYYY-MM-DD date."
+    lo, hi = view_range()
+    if d < lo or d > hi:
+        return None, f"Pick a date from {_iso(lo)} to {_iso(hi)}."
+    return d, ""
+
+
+def habit_streaks(docs: list[dict], d: date, live: dict | None = None) -> dict:
+    """Days in a row each habit was done, up to date d. Days it wasn't due,
+    and paused days, neither count nor break it."""
+    by_date = {x["_id"]: x for x in docs if x["_id"] < _iso(d)}
+    if live is not None:
+        by_date[_iso(d)] = live
+    out: dict = {}
+    names = {i["name"] for x in by_date.values() for i in x.get("items", [])}
+    for name in names:
+        n, cur, first = 0, d, True
+        for _ in range(SETTLE_WINDOW_DAYS):
+            x = by_date.get(_iso(cur))
+            if x is None:
+                break
+            item = next((i for i in x.get("items", []) if i["name"] == name), None)
+            if item and not x.get("paused"):
+                if item["status"] == "done":
+                    n += 1
+                elif not (first and item["status"] in ("open", "no_data", "skipped")):
+                    break
+            first = False
+            cur -= timedelta(days=1)
+        out[name] = n
+    return out
+
+
+ACHIEVEMENTS = [
+    {"id": "first", "icon": "✓", "name": "First tick", "how": "Finish any habit"},
+    {"id": "perfect1", "icon": "★", "name": "Clean sweep", "how": "Finish every habit in a day"},
+    {"id": "perfect10", "icon": "✦", "name": "Ten clean sweeps", "how": "10 perfect days"},
+    {"id": "streak7", "icon": "7", "name": "One week", "how": "A 7-day streak"},
+    {"id": "streak21", "icon": "21", "name": "Three weeks", "how": "A 21-day streak"},
+    {"id": "streak33", "icon": "33", "name": "Halfway", "how": "A 33-day streak"},
+    {"id": "streak50", "icon": "50", "name": "Fifty", "how": "A 50-day streak"},
+    {"id": "grad", "icon": "66", "name": "Graduate", "how": "Finish the 66 days"},
+    {"id": "level5", "icon": "L5", "name": "Level 5", "how": "Reach 1,000 XP"},
+    {"id": "level10", "icon": "L10", "name": "Level 10", "how": "Reach 4,500 XP"},
+    {"id": "ticks100", "icon": "100", "name": "Hundred", "how": "100 habits finished"},
+    {"id": "ticks500", "icon": "500", "name": "Five hundred", "how": "500 habits finished"},
+    {"id": "allstats", "icon": "◆", "name": "Well rounded", "how": "Every stat at 70 or more"},
+    {"id": "shield", "icon": "⛨", "name": "Saved by a shield", "how": "A shield covers a missed day"},
+    {"id": "hard14", "icon": "!", "name": "Hard way", "how": "14 days in a row on hard mode"},
+    {"id": "comeback", "icon": "↺", "name": "Comeback", "how": "Start a new streak after a miss"},
+]
+
+
+def _achievements(docs: list[dict], live: dict, total_xp: int, stats: list[dict]) -> list[dict]:
+    days = [x for x in docs] + [dict(live, _id=_iso(today()))]
+    got: dict = {}
+    ticks = perfect = hard_run = 0
+    broke = False
+    for x in days:
+        ds = x["_id"]
+        done = sum(1 for i in x.get("items", []) if i["status"] == "done")
+        ticks += done
+        if done:
+            got.setdefault("first", ds)
+        if x.get("perfect"):
+            perfect += 1
+            got.setdefault("perfect1", ds)
+            if perfect >= 10:
+                got.setdefault("perfect10", ds)
+        streak = int(x.get("streak_after", 0)) if "streak_after" in x else None
+        if streak is not None:
+            for n in (7, 21, 33, 50):
+                if streak >= n:
+                    got.setdefault(f"streak{n}", ds)
+            if streak == 0 and x.get("possible"):
+                broke = True
+            elif broke and streak >= 3:
+                got.setdefault("comeback", ds)
+        if x.get("shield_used"):
+            got.setdefault("shield", ds)
+        if x.get("hard_mode") and x.get("counted"):
+            hard_run += 1
+            if hard_run >= 14:
+                got.setdefault("hard14", ds)
+        elif x.get("possible"):
+            hard_run = 0
+        for key, n in (("ticks100", 100), ("ticks500", 500)):
+            if ticks >= n:
+                got.setdefault(key, ds)
+    grad = get_program().get("graduated_on")
+    if grad:
+        got.setdefault("grad", grad)
+    if total_xp >= level_floor(5):
+        got.setdefault("level5", _iso(today()))
+    if total_xp >= level_floor(10):
+        got.setdefault("level10", _iso(today()))
+    scored = [x["score"] for x in stats if x["score"] is not None]
+    if len(scored) == len(stats) and scored and min(scored) >= 70:
+        got.setdefault("allstats", _iso(today()))
+    return [dict(a, unlocked=a["id"] in got, on=got.get(a["id"])) for a in ACHIEVEMENTS]
 
 
 def stats_view(days: int = 28) -> dict:
@@ -650,7 +958,15 @@ def stats_view(days: int = 28) -> dict:
                for x in docs[-30:]]
     milestones = [{"day": x["milestone"], "date": x["_id"]}
                   for x in docs if x.get("milestone")]
-    return {"level": tv["level"], "streak": tv["streak"], "best_streak": tv["best_streak"],
+    ticks = sum(1 for x in docs for i in x.get("items", []) if i["status"] == "done") + \
+        sum(1 for i in live["items"] if i["status"] == "done")
+    perfect_days = sum(1 for x in docs if x.get("perfect")) + (1 if live["perfect"] else 0)
+    achievements = _achievements(docs, live, tv["level"]["xp"], stats)
+    return {"tiles": {"streak": tv["streak"], "best_streak": tv["best_streak"],
+                      "xp": tv["level"]["xp"], "perfect_days": perfect_days, "ticks": ticks},
+            "achievements": achievements,
+            "achievements_unlocked": sum(1 for a in achievements if a["unlocked"]),
+            "level": tv["level"], "streak": tv["streak"], "best_streak": tv["best_streak"],
             "shields": tv["shields"], "hard_mode": tv["hard_mode"],
             "stats": stats, "weakest_stat": weakest, "calendars": calendars,
             "history": history, "milestones": milestones, "program": tv["program"]}
@@ -718,11 +1034,34 @@ def set_done(name: str, done: bool, ds: str | None = None) -> tuple[bool, str]:
     existing = [l for l in _col("habit_log").find({"date": iso}) if l.get("name") == h["name"]]
     if done and not existing:
         _col("habit_log").insert_one({"date": iso, "name": h["name"]})
+    if done:
+        for l in [l for l in _col("habit_skips").find({"date": iso}) if l.get("name") == h["name"]]:
+            _col("habit_skips").delete_one({"_id": l["_id"]})
     if not done:
         for l in existing:
             _col("habit_log").delete_one({"_id": l["_id"]})
     if d < today():
         resettle_from(d)
+    return True, h["name"]
+
+
+def set_skip(name: str, skip: bool = True) -> tuple[bool, str]:
+    """Move one of today's habits to Skipped, or back to To-do. A skipped
+    habit still counts as not done, so skipping never helps the streak; it
+    only tidies the list."""
+    h = find_habit(name)
+    if not h:
+        return False, f"No habit matches '{name}'."
+    ds = today_iso()
+    rows = [l for l in _col("habit_skips").find({"date": ds}) if l.get("name") == h["name"]]
+    if skip and not rows:
+        _col("habit_skips").insert_one({"date": ds, "name": h["name"]})
+    if not skip:
+        for l in rows:
+            _col("habit_skips").delete_one({"_id": l["_id"]})
+    if skip:
+        for l in [l for l in _col("habit_log").find({"date": ds}) if l.get("name") == h["name"]]:
+            _col("habit_log").delete_one({"_id": l["_id"]})
     return True, h["name"]
 
 
@@ -814,6 +1153,63 @@ def archive_habit(name: str) -> tuple[bool, str]:
     _col("habits").update_one({"_id": h["name"]},
                               {"$set": {"status": "archived", "archived_on": today_iso()}})
     return True, h["name"]
+
+
+def library_view() -> dict:
+    """The prebuilt habits by category, each marked if it's already active."""
+    habits = all_habits()
+    active_ids = {h["library_id"] for h in habits if h["status"] != "archived" and h.get("library_id")}
+    active_names = {h["name"].lower() for h in habits if h["status"] != "archived"}
+    cats = []
+    for key, label in LIBRARY_CATEGORIES:
+        items = []
+        for h in HABIT_LIBRARY:
+            if h["category"] != key:
+                continue
+            items.append({"id": h["id"], "name": h["name"], "about": h["about"],
+                          "stat": h["stat"], "xp": h["xp"], "auto": bool(h.get("rule")),
+                          "image": card_image(h),
+                          "added": h["id"] in active_ids or h["name"].lower() in active_names})
+        cats.append({"key": key, "label": label, "habits": items})
+    return {"categories": cats}
+
+
+def _library_match(ref: str) -> dict | None:
+    ref = (ref or "").strip().lower()
+    if not ref:
+        return None
+    if ref in LIBRARY_BY_ID:
+        return LIBRARY_BY_ID[ref]
+    return (next((h for h in HABIT_LIBRARY if h["name"].lower() == ref), None)
+            or next((h for h in HABIT_LIBRARY if ref in h["name"].lower()), None))
+
+
+def add_from_library(refs: list[str]) -> tuple[list[str], list[str]]:
+    """Add library habits by id or name. Returns (added names, problems).
+    They start today, whatever week the program is in."""
+    added, problems = [], []
+    for ref in refs or []:
+        item = _library_match(ref)
+        if not item:
+            problems.append(f"'{ref}' isn't in the habit library")
+            continue
+        existing = find_habit(item["name"], include_archived=True)
+        if existing and existing["name"].lower() == item["name"].lower():
+            if existing["status"] != "archived":
+                problems.append(f"'{item['name']}' is already tracked")
+                continue
+        fields = {"stat": item["stat"], "xp": item["xp"], "library_id": item["id"],
+                  "start_week": 1, "status": "active", "archived_on": None,
+                  "kind": "auto" if item.get("rule") else "manual"}
+        if item.get("rule"):
+            fields["rule"] = item["rule"]
+        if item.get("target") is not None:
+            fields["target"] = item["target"]
+        if not existing:
+            fields["created"] = today_iso()
+        _col("habits").update_one({"_id": item["name"]}, {"$set": fields}, upsert=True)
+        added.append(item["name"])
+    return added, problems
 
 
 def start_program(start: str | None = None, seed_defaults: bool = True) -> tuple[bool, str]:
@@ -920,7 +1316,7 @@ def format_today(d: date | None = None) -> str:
         return "\n".join(lines)
     for i in v["items"]:
         mark = {"done": "done", "open": "open", "no_data": "no data yet",
-                "missed": "missed"}[i["status"]]
+                "missed": "missed", "skipped": "skipped"}[i["status"]]
         extra = f" ({i['detail']})" if i.get("detail") else ""
         how = " [ticks itself]" if i["kind"] == "auto" else " [tap to tick]"
         lines.append(f"- {i['name']}: {mark}{extra}, {i['xp']} XP{how}")
