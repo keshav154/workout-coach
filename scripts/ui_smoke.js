@@ -52,6 +52,14 @@ const MOCK = {
     water: { ml: 1500, goal: 3500 },
     nutrition: { calories: 800, protein_g: 40, cal_target: 2300, adjusted_target: 2800, burned: 500, protein_target: 194, meals: 1 },
     habits: [{ name: 'Log meals', done_today: false, streak: 3 }],
+    quests: { date: '2026-08-16', items: [
+        { name: 'Train or rest as planned', stat: 'strength', kind: 'auto', xp: 20, status: 'done', source: 'auto', detail: 'session logged' },
+        { name: 'Walk', stat: 'recovery', kind: 'auto', xp: 10, status: 'no_data', source: null, detail: '' },
+        { name: 'Mobility and posture', stat: 'recovery', kind: 'manual', xp: 10, status: 'open', source: null, detail: '' }],
+      possible: 40, earned: 20, perfect: false, counted: false, streak: 4, best_streak: 6, shields: 1,
+      hard_mode: true, paused: false, pause: null, upcoming_pause: { start: '2026-08-20', end: '2026-08-22' },
+      program: { started: true, start_date: '2026-08-01', day: 16, length: 66, end_date: '2026-10-05', graduated_on: null, next_milestone: 21 },
+      level: { level: 3, xp: 420, level_start: 300, next_level_at: 600, into_level: 120, level_span: 300 } },
     health: { steps: 9000, active_kcal: 500, resting_hr: 56, sleep_hours: 7, energy_score: 74 },
     recovery: { score: 7, label: 'train as planned', reasons: ['watch energy score 74/100'], source: 'watch' },
     streak: 3, consistent_weeks: 2, sessions_this_week: 3, days_per_week: 6, last_weight: 96.5 },
@@ -74,7 +82,16 @@ const MOCK = {
     freshness: [{ muscle: 'Chest', score: 30, state: 'fatigued', days_since: 1, detrained: false },
                 { muscle: 'Back', score: 100, state: 'fresh', days_since: null, detrained: true }], day_scores: [] },
   '/mesocycle': { week: 2, total_weeks: 5, phase: 'accumulation', focus: 'ramp' },
-  '/habits': { habits: [] }, '/goals_data': { goals: [] }, '/records': { best: [], recent_prs: [] },
+  '/habits': { habits: [] },
+  '/quests/stats': { level: { level: 3, xp: 420, level_start: 300, next_level_at: 600, into_level: 120, level_span: 300 },
+    streak: 4, best_streak: 6, shields: 1, hard_mode: true, weakest_stat: 'Recovery',
+    stats: [{ stat: 'strength', label: 'Strength', score: 90 }, { stat: 'fuel', label: 'Fuel', score: null }],
+    calendars: [{ name: 'Walk', stat: 'recovery', days: [{ date: '2026-08-16', status: 'done' }, { date: '2026-08-15', status: null }] }],
+    history: [], milestones: [], program: {} },
+  '/quests': { date: '2026-08-16', items: [], possible: 0, earned: 0, streak: 0, shields: 0, hard_mode: false,
+    paused: false, pause: null, upcoming_pause: null, program: { started: false, length: 66 },
+    level: { level: 1, xp: 0, level_start: 0, next_level_at: 100, into_level: 0, level_span: 100 },
+    habits: [{ name: 'Walk', stat: 'recovery', kind: 'auto', rule: 'steps_at_least', target: 8000, xp: 10, days: [0,1,2,3,4,5,6], start_week: 3, status: 'active' }] }, '/goals_data': { goals: [] }, '/records': { best: [], recent_prs: [] },
   '/measurements': { series: {}, latest: {} }, '/photos': { photos: [] },
   '/achievements': { badges: [] }, '/chart_data': { weight: [], volume: [], exercises: {} },
   '/cardio': { types: ['Run'], today: [], recent: [] },
@@ -102,7 +119,8 @@ vm.runInContext(js, sandbox);
 
 (async () => {
   const fns = ['loadFuel', 'loadDashboard', 'loadMoney', 'loadStatsView', 'loadCardio', 'loadWater',
-               'loadWorkout', 'loadFreshness', 'offerPasskey', 'closeDemo', 'loadRecipes', 'openRecipe'];
+               'loadWorkout', 'loadFreshness', 'offerPasskey', 'closeDemo', 'loadRecipes', 'openRecipe',
+               'loadQuestStats', 'openQuests'];
   let failed = false;
   for (const name of fns) {
     try {

@@ -156,22 +156,64 @@ WRITE_TOOLS = [
     }},
     {"type": "function", "function": {
         "name": "add_habit",
-        "description": "Start tracking a daily habit when the user asks (e.g. 'track drinking 3L water daily'). Keep the name short.",
+        "description": "Start tracking a daily habit (a quest) when the user asks (e.g. 'track drinking 3L water daily', 'add a habit: 10 min walk after dinner, recovery, 10 XP'). Keep the name short. Optional: stat (strength/fuel/recovery/discipline, default discipline), xp (1-50, default 10), days ('every day', 'weekdays', 'mon wed fri').",
         "parameters": {"type": "object", "properties": {
-            "name": {"type": "string", "description": "short habit name, e.g. '3L water'"}},
+            "name": {"type": "string", "description": "short habit name, e.g. '3L water'"},
+            "stat": {"type": "string", "enum": ["strength", "fuel", "recovery", "discipline"]},
+            "xp": {"type": "integer", "description": "XP per day, 1-50"},
+            "days": {"type": "string", "description": "which weekdays, e.g. 'weekdays' or 'mon wed fri'"}},
+            "required": ["name"]},
+    }},
+    {"type": "function", "function": {
+        "name": "update_habit",
+        "description": "Change an existing habit's target, stat, XP or days when the user asks (e.g. 'make my steps target 10k', 'stretching only on weekdays').",
+        "parameters": {"type": "object", "properties": {
+            "name": {"type": "string"},
+            "target": {"type": "number", "description": "new target, e.g. 10000 steps or 7.5 hours"},
+            "stat": {"type": "string", "enum": ["strength", "fuel", "recovery", "discipline"]},
+            "xp": {"type": "integer"},
+            "days": {"type": "string"}},
             "required": ["name"]},
     }},
     {"type": "function", "function": {
         "name": "log_habit_done",
-        "description": "Mark a tracked habit as done for today when the user says they did it.",
+        "description": "Mark a habit as done when the user says they did it (today, or 'yesterday' for things like 'screens were off by 11 last night'). Set undo=true to untick it. Auto habits (training, protein, water, calories, meals, steps, sleep) tick themselves from logged data; only call this for them when the data is missing.",
+        "parameters": {"type": "object", "properties": {
+            "name": {"type": "string"},
+            "day": {"type": "string", "enum": ["today", "yesterday"]},
+            "undo": {"type": "boolean"}}, "required": ["name"]},
+    }},
+    {"type": "function", "function": {
+        "name": "archive_habit",
+        "description": "Stop showing a habit but keep its history (e.g. 'drop the screens habit'). Prefer this over remove_habit.",
         "parameters": {"type": "object", "properties": {
             "name": {"type": "string"}}, "required": ["name"]},
     }},
     {"type": "function", "function": {
         "name": "remove_habit",
-        "description": "Stop tracking a habit. Only when the user explicitly asks.",
+        "description": "Delete a habit entirely. Only when the user explicitly asks to delete it; otherwise use archive_habit.",
         "parameters": {"type": "object", "properties": {
             "name": {"type": "string"}}, "required": ["name"]},
+    }},
+    {"type": "function", "function": {
+        "name": "start_habit_program",
+        "description": "Start (or restart) the 66-day habit program with its default quests, when the user asks. start_date as YYYY-MM-DD, 'today' or 'tomorrow' (default today); at most a week back or a month ahead.",
+        "parameters": {"type": "object", "properties": {
+            "start_date": {"type": "string"}}},
+    }},
+    {"type": "function", "function": {
+        "name": "pause_habits",
+        "description": "Pause the habits for a date range (travel, illness), e.g. 'pause habits 9 to 16 Feb': nothing is due, nudges stop, the streak is frozen and the 66 days move back. Max 21 days, starting today or later. Set resume=true to end the current or next pause instead.",
+        "parameters": {"type": "object", "properties": {
+            "start": {"type": "string", "description": "YYYY-MM-DD"},
+            "end": {"type": "string", "description": "YYYY-MM-DD"},
+            "resume": {"type": "boolean"}}},
+    }},
+    {"type": "function", "function": {
+        "name": "set_hard_mode",
+        "description": "Turn hard mode on or off when the user asks. With it on, a missed day costs 50 XP and the streak unless a shield covers it.",
+        "parameters": {"type": "object", "properties": {
+            "on": {"type": "boolean"}}, "required": ["on"]},
     }},
     {"type": "function", "function": {
         "name": "log_body_measurement",
@@ -411,31 +453,84 @@ def make_write_tools(ctx: dict) -> dict:
                 f"({max(0, goal - t['ml'])/1000:.2f}L to go).")
 
     def _habit_names() -> list[str]:
-        return [d["_id"] for d in _col("habits").find()]
+        return [d["_id"] for d in _col("habits").find() if d.get("status") != "archived"]
 
-    def add_habit(name: str) -> str:
+    def add_habit(name: str, stat: str | None = None, xp: int | None = None,
+                  days: str | None = None) -> str:
+        import quests
         name = (name or "").strip()[:40]
         if not name:
             return "REJECTED: give the habit a short name."
-        _col("habits").update_one({"_id": name}, {"$set": {"created": today_iso()}}, upsert=True)
-        ctx.setdefault("notes", []).append(f"✅ Now tracking habit: {name}")
-        return f"SAVED: now tracking daily habit '{name}'. Current habits: {', '.join(_habit_names())}"
+        ok, res = quests.save_habit(name, stat=stat, xp=xp, days=days)
+        if not ok:
+            return f"REJECTED: {res}"
+        ctx.setdefault("notes", []).append(f"✅ Now tracking habit: {res}")
+        return f"SAVED: now tracking daily habit '{res}'. Current habits: {', '.join(_habit_names())}"
 
-    def log_habit_done(name: str) -> str:
-        name = (name or "").strip()
+    def update_habit(name: str, target: float | None = None, stat: str | None = None,
+                     xp: int | None = None, days: str | None = None) -> str:
+        import quests
+        h = quests.find_habit(name)
+        if not h:
+            return f"REJECTED: no tracked habit matches '{name}'. Tracked: {', '.join(_habit_names()) or 'none yet'}."
+        ok, res = quests.save_habit(h["name"], target=target, stat=stat, xp=xp, days=days)
+        if not ok:
+            return f"REJECTED: {res}"
+        h = quests.find_habit(res)
+        ctx.setdefault("notes", []).append(f"✏️ Updated habit: {res}")
+        return (f"SAVED: '{res}' is now {h['stat']}, {h['xp']} XP, target {h.get('target')}, "
+                f"days {h['days']} (0 = Monday).")
+
+    def log_habit_done(name: str, day: str | None = None, undo: bool = False) -> str:
+        import quests
         names = _habit_names()
-        match = next((h for h in names if h.lower() == name.lower()), None) or \
-                next((h for h in names if name.lower() in h.lower() or h.lower() in name.lower()), None)
-        if not match:
+        h = quests.find_habit(name)
+        if not h:
             return (f"REJECTED: no tracked habit matches '{name}'. "
                     f"Tracked: {', '.join(names) or 'none yet'}.")
-        already = [l for l in _col("habit_log").find()
-                   if l.get("name") == match and l.get("date") == today_iso()]
-        if already:
-            return f"Already marked '{match}' done today."
-        _col("habit_log").insert_one({"date": today_iso(), "name": match})
-        ctx.setdefault("notes", []).append(f"✅ Habit done: {match}")
-        return f"SAVED: '{match}' marked done for {today_iso()}."
+        from datetime import timedelta
+        from agent_core import today
+        ds = (today() - timedelta(days=1)).isoformat() if day == "yesterday" else today_iso()
+        already = any(l.get("name") == h["name"] for l in _col("habit_log").find({"date": ds}))
+        if not undo and already:
+            return f"Already marked '{h['name']}' done for {ds}."
+        ok, res = quests.set_done(h["name"], not undo, ds)
+        if not ok:
+            return f"REJECTED: {res}"
+        ctx.setdefault("notes", []).append(
+            f"↩️ Habit unticked: {res}" if undo else f"✅ Habit done: {res}")
+        return f"SAVED: '{res}' {'unticked' if undo else 'marked done'} for {ds}."
+
+    def archive_habit(name: str) -> str:
+        import quests
+        ok, res = quests.archive_habit(name)
+        if not ok:
+            return f"REJECTED: {res}"
+        ctx.setdefault("notes", []).append(f"🗂️ Archived habit: {res}")
+        return f"SAVED: archived '{res}'; its history is kept."
+
+    def start_habit_program(start_date: str | None = None) -> str:
+        import quests
+        ok, res = quests.start_program(start_date or "today")
+        if not ok:
+            return f"REJECTED: {res}"
+        ctx.setdefault("notes", []).append("🏁 " + res)
+        return "SAVED: " + res + "\n" + quests.format_today()
+
+    def pause_habits(start: str | None = None, end: str | None = None,
+                     resume: bool = False) -> str:
+        import quests
+        ok, res = quests.end_pause() if resume else quests.add_pause(start or "", end or "")
+        if not ok:
+            return f"REJECTED: {res}"
+        ctx.setdefault("notes", []).append("⏸️ " + res)
+        return "SAVED: " + res
+
+    def set_hard_mode(on: bool) -> str:
+        import quests
+        ok, res = quests.set_hard_mode(bool(on))
+        ctx.setdefault("notes", []).append(("🔥 " if on else "") + res)
+        return "SAVED: " + res
 
     def remove_habit(name: str) -> str:
         name = (name or "").strip()
@@ -489,8 +584,13 @@ def make_write_tools(ctx: dict) -> dict:
         "log_health":           log_health,
         "log_water":            log_water,
         "add_habit":            add_habit,
+        "update_habit":         update_habit,
         "log_habit_done":       log_habit_done,
+        "archive_habit":        archive_habit,
         "remove_habit":         remove_habit,
+        "start_habit_program":  start_habit_program,
+        "pause_habits":         pause_habits,
+        "set_hard_mode":        set_hard_mode,
         "log_body_measurement": log_body_measurement,
         "record_memory_note":   record_memory_note,
         "record_lesson":        record_lesson,

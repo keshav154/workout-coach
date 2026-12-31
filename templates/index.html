@@ -646,6 +646,29 @@
     .habit-check.done { border-color: var(--accent); color: var(--accent); box-shadow: 0 0 6px color-mix(in srgb, var(--accent) 31%, transparent); }
     .habit-name { flex: 1; font-size: 13px; font-family: var(--font-body); }
     .habit-streak { font-size: 11px; color: var(--accent2); font-weight: 700; }
+    /* -- Daily quests -- */
+    .q-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+    .q-day { font-family: var(--font-body); font-weight: 700; font-size: 14px; }
+    .q-meta { font-size: 11px; color: var(--muted); }
+    .q-level { display: flex; align-items: center; gap: 8px; font-size: 11px; color: var(--muted); margin-bottom: 8px; }
+    .q-bar { flex: 1; height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+    .q-bar > div { height: 100%; background: var(--accent); }
+    .q-stat { font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 8px 0 2px; }
+    .q-detail { font-size: 11px; color: var(--muted); }
+    .q-xp { font-size: 11px; color: var(--accent2); font-weight: 700; min-width: 42px; text-align: right; }
+    .habit-check.auto { cursor: default; opacity: .9; }
+    .habit-check.nodata { border-style: dashed; }
+    .q-banner { font-size: 12px; padding: 8px 10px; border: 1px solid var(--border); border-left: 3px solid var(--accent3); margin-bottom: 8px; }
+    .q-statrow { display: flex; align-items: center; gap: 8px; font-size: 12px; margin: 5px 0; }
+    .q-statrow .lbl { width: 78px; }
+    .q-statrow .val { width: 30px; text-align: right; font-weight: 700; }
+    .q-cal { display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; margin: 2px 0 8px; }
+    .q-cal i { display: block; height: 8px; background: var(--border); }
+    .q-cal i.done { background: var(--good); }
+    .q-cal i.missed { background: color-mix(in srgb, var(--danger) 55%, transparent); }
+    .q-cal i.paused { background: var(--accent3); opacity: .5; }
+    .q-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+    .q-row input, .q-row select { background: var(--card); color: var(--text); border: 1px solid var(--border); padding: 6px; font-size: 12px; }
 
     /* -- Progress photos -- */
     .ph-compare { display: flex; gap: 8px; margin-bottom: 10px; }
@@ -932,12 +955,12 @@
     }
     .mini-btn:active { border-color: var(--accent); color: var(--accent); }
     .mini-btn.danger:active { border-color: var(--danger); color: var(--danger); }
-    #edit-overlay, #prog-overlay {
+    #edit-overlay, #prog-overlay, #quest-overlay {
       display: none; position: fixed; inset: 0; z-index: 401;
       background: var(--bg); overflow-y: auto;
       padding: calc(10px + var(--safe-top)) 16px calc(24px + var(--safe-bottom));
     }
-    #edit-overlay.open, #prog-overlay.open { display: block; }
+    #edit-overlay.open, #prog-overlay.open, #quest-overlay.open { display: block; }
     /* Program builder */
     .pb-day { background: var(--card); border: 1px solid var(--border); border-left: 3px solid var(--accent); padding: 12px 13px; margin-bottom: 12px; }
     .pb-day-head { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; }
@@ -1644,7 +1667,7 @@
     </div>
 
     <div id="dash-habits-wrap" style="display:none">
-      <div class="stats-title">Today's Habits</div>
+      <div class="stats-title" id="dash-habits-title">Today's Habits</div>
       <div class="chart-card" id="dash-habits"></div>
     </div>
 
@@ -2023,6 +2046,7 @@
 <div id="sheet">
   <div class="sheet-handle"></div>
   <button class="sheet-btn" onclick="closeSheet(); openProgram()"><span class="ico">🏗️</span>Program builder</button>
+  <button class="sheet-btn" onclick="closeSheet(); openQuests()"><span class="ico">🎯</span>Habit program — 66 days, pause, hard mode</button>
   <button class="sheet-btn" onclick="closeSheet(); openWeekly()"><span class="ico">🗓️</span>Weekly summary</button>
   <button class="sheet-btn" onclick="closeSheet(); openJourney()"><span class="ico">📈</span>My journey report</button>
   <button class="sheet-btn" onclick="closeSheet(); openSettings()"><span class="ico">⚙️</span>Settings — dumbbells &amp; rest timer</button>
@@ -2057,6 +2081,15 @@
     <button class="wk-sw" style="flex:0 0 auto;margin:0;border-color:var(--danger);color:var(--danger)" onclick="closeEdit()">✕ Close</button>
   </div>
   <div id="edit-body" style="max-width:640px;margin:0 auto"></div>
+</div>
+
+<!-- Habit program overlay -->
+<div id="quest-overlay">
+  <div id="weekly-bar">
+    <div class="ws-h1" style="flex:1;font-size:15px">Habit program</div>
+    <button class="wk-sw" style="flex:0 0 auto;margin:0;border-color:var(--danger);color:var(--danger)" onclick="closeQuests()">✕ Close</button>
+  </div>
+  <div id="quest-body" style="max-width:640px;margin:0 auto"></div>
 </div>
 
 <!-- Program builder overlay -->
@@ -2312,7 +2345,12 @@
 
     const hw = document.getElementById('dash-habits-wrap');
     const hb = document.getElementById('dash-habits');
-    if ((d.habits || []).length) {
+    const q = d.quests;
+    if (q && ((q.program && q.program.started) || (q.items || []).length || q.paused)) {
+      hw.style.display = 'block';
+      document.getElementById('dash-habits-title').textContent = "Today's quests";
+      renderQuestCard(hb, q, () => loadDashboard());
+    } else if ((d.habits || []).length) {
       hw.style.display = 'block'; hb.innerHTML = '';
       d.habits.forEach(h => {
         const row = document.createElement('div'); row.className = 'habit-row';
@@ -3803,6 +3841,7 @@
         list.innerHTML = '<div style="color:var(--muted);font-size:13px;padding:8px">No sessions logged yet.</div>';
     } catch {}
     loadHabits();
+    loadQuestStats();
     loadGoalsView();
     loadRecords();
     loadBadges();
@@ -3889,6 +3928,167 @@
       const d = await res.json();
       if (d.habits) renderHabits(d.habits);
     } catch {}
+  }
+
+  // ── Daily quests ──
+  const STAT_LABEL = { strength: 'Strength', fuel: 'Fuel', recovery: 'Recovery', discipline: 'Discipline' };
+  function questLevelHtml(lv) {
+    const pct = lv.level_span ? Math.round(lv.into_level / lv.level_span * 100) : 0;
+    return `<div class="q-level"><span>Level ${esc(lv.level)}</span>
+      <div class="q-bar"><div style="width:${pct}%"></div></div>
+      <span>${esc(lv.next_level_at - lv.xp)} XP to ${esc(lv.level + 1)}</span></div>`;
+  }
+  function renderQuestCard(box, q, onChange) {
+    const pg = q.program || {};
+    const head = [];
+    if (pg.started && pg.day) head.push(`<span class="q-day">Day ${esc(pg.day)} of ${esc(pg.length)}</span>`);
+    head.push(`<span class="q-meta">🔥 ${esc(q.streak)}-day streak${q.hard_mode ? ' · hard mode · 🛡 ' + esc(q.shields) : ''}</span>`);
+    let html = `<div class="q-head">${head.join('')}</div>` + questLevelHtml(q.level);
+    if (q.paused) {
+      html += `<div class="q-banner">⏸ Paused until ${esc(q.pause.end)}. Nothing is due and your streak is frozen.</div>`;
+    } else if (q.upcoming_pause) {
+      html += `<div class="q-banner">Pause planned ${esc(q.upcoming_pause.start)} to ${esc(q.upcoming_pause.end)}.</div>`;
+    }
+    if (!pg.started) {
+      html += `<div class="q-banner">Start the 66-day program to get the default quests and a day counter.
+        <button class="mini-btn" style="margin-left:6px" onclick="openQuests()">Set up</button></div>`;
+    }
+    box.innerHTML = html;
+    let lastStat = null;
+    (q.paused ? [] : (q.items || [])).forEach(it => {
+      if (it.stat !== lastStat) {
+        const t = document.createElement('div'); t.className = 'q-stat';
+        t.textContent = STAT_LABEL[it.stat] || it.stat; box.appendChild(t); lastStat = it.stat;
+      }
+      const done = it.status === 'done';
+      const tappable = it.kind === 'manual' || (it.kind === 'auto' && (it.status === 'no_data' || it.source === 'manual'));
+      const row = document.createElement('div'); row.className = 'habit-row';
+      const cls = ['habit-check', done ? 'done' : '', !tappable ? 'auto' : '', it.status === 'no_data' ? 'nodata' : ''].join(' ');
+      const note = it.detail || (it.kind === 'auto' && it.status === 'no_data' ? 'no data yet, tap to tick' : '');
+      row.innerHTML = `<div class="${cls}">✔</div>
+        <div class="habit-name">${esc(it.name)}${note ? `<div class="q-detail">${esc(note)}</div>` : ''}</div>
+        <div class="q-xp">${esc(it.xp)} XP</div>`;
+      if (tappable) row.querySelector('.habit-check').onclick = async () => { await toggleQuest(it.name); onChange && onChange(); };
+      box.appendChild(row);
+    });
+    if (!q.paused && (q.items || []).length) {
+      const need = Math.ceil(0.7 * q.possible);
+      const f = document.createElement('div'); f.className = 'q-meta'; f.style.marginTop = '6px';
+      f.textContent = q.perfect ? `Perfect day: ${q.earned} XP + 20 bonus`
+        : `${q.earned} of ${q.possible} XP · ${Math.max(0, need - q.earned)} more keeps the streak`;
+      box.appendChild(f);
+    }
+  }
+  async function toggleQuest(name, date) {
+    try {
+      await fetch('/quest_toggle', {
+        method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ name, date }),
+      });
+    } catch {}
+  }
+  async function loadQuestStats() {
+    const wrap = document.getElementById('sv-habits-wrap');
+    const box  = document.getElementById('sv-habits');
+    if (!wrap || !box) return;
+    let s;
+    try { s = await (await fetch('/quests/stats', { headers: authHeaders() })).json(); } catch { return; }
+    if (!s || !s.level || !(s.calendars || []).length) return;   // legacy list stays
+    wrap.classList.add('has-content');
+    let html = questLevelHtml(s.level);
+    html += `<div class="q-meta" style="margin-bottom:6px">${esc(s.level.xp)} XP · streak ${esc(s.streak)} (best ${esc(s.best_streak)})${s.hard_mode ? ' · 🛡 ' + esc(s.shields) : ''}</div>`;
+    (s.stats || []).forEach(st => {
+      const v = st.score == null ? 0 : st.score;
+      html += `<div class="q-statrow"><div class="lbl">${esc(st.label)}</div>
+        <div class="q-bar"><div style="width:${v}%"></div></div>
+        <div class="val">${st.score == null ? '–' : esc(st.score)}</div></div>`;
+    });
+    if (s.weakest_stat) html += `<div class="q-meta" style="margin:4px 0 8px">Weakest over 28 days: ${esc(s.weakest_stat)}</div>`;
+    (s.calendars || []).forEach(c => {
+      html += `<div class="q-detail">${esc(c.name)}</div><div class="q-cal">` +
+        c.days.map(x => `<i class="${esc(x.status || '')}" title="${esc(x.date)}"></i>`).join('') + `</div>`;
+    });
+    box.innerHTML = html;
+  }
+  function closeQuests() { document.getElementById('quest-overlay').classList.remove('open'); }
+  async function questPost(url, body) {
+    try {
+      const r = await fetch(url, { method: 'POST', headers: authHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
+      const d = await r.json();
+      if (!r.ok) { alert(d.error || 'That did not work.'); return null; }
+      return d;
+    } catch { alert('Could not reach the server.'); return null; }
+  }
+  async function openQuests() {
+    document.getElementById('quest-overlay').classList.add('open');
+    const body = document.getElementById('quest-body');
+    let q;
+    try { q = await (await fetch('/quests', { headers: authHeaders() })).json(); } catch { body.textContent = 'Could not load.'; return; }
+    const pg = q.program || {};
+    const todayStr = q.date || '';
+    const statOpts = Object.keys(STAT_LABEL).map(k => `<option value="${k}">${STAT_LABEL[k]}</option>`).join('');
+    let html = `<div class="pb-day"><div class="ws-h1" style="font-size:14px">66-day program</div>`;
+    html += pg.started
+      ? `<div class="q-meta">Started ${esc(pg.start_date)} · day ${esc(pg.day || '–')} of ${esc(pg.length)} · ends ${esc(pg.end_date)}${pg.graduated_on ? ' · graduated ' + esc(pg.graduated_on) : ''}</div>`
+      : `<div class="q-meta">Not started. Starting adds the default quests, three in week 1 and all ten by week 6.</div>`;
+    html += `<div class="q-row"><input type="date" id="q-start" value="${esc(todayStr)}">
+      <button class="mini-btn" id="q-start-btn">${pg.started ? 'Restart' : 'Start'}</button></div></div>`;
+    html += `<div class="pb-day"><div class="ws-h1" style="font-size:14px">Pause</div>
+      <div class="q-meta">Up to 21 days. Nothing is due, habit nudges stop, the streak is frozen and the end date moves back.</div>`;
+    if (q.pause) html += `<div class="q-banner">Paused ${esc(q.pause.start)} to ${esc(q.pause.end)}</div>`;
+    if (q.upcoming_pause) html += `<div class="q-banner">Planned ${esc(q.upcoming_pause.start)} to ${esc(q.upcoming_pause.end)}</div>`;
+    html += `<div class="q-row"><input type="date" id="q-p-start"><span>to</span><input type="date" id="q-p-end">
+      <button class="mini-btn" id="q-pause-btn">Pause</button>
+      ${(q.pause || q.upcoming_pause) ? '<button class="mini-btn" id="q-resume-btn">Resume / cancel</button>' : ''}</div></div>`;
+    html += `<div class="pb-day"><div class="ws-h1" style="font-size:14px">Hard mode</div>
+      <div class="q-meta">A missed day costs 50 XP and the streak, unless a shield covers it. You earn a shield every 14-day streak, up to 2.</div>
+      <div class="q-row"><label><input type="checkbox" id="q-hard" ${q.hard_mode ? 'checked' : ''}> On</label> <span class="q-meta">🛡 ${esc(q.shields)} shield(s)</span></div></div>`;
+    html += `<div class="pb-day"><div class="ws-h1" style="font-size:14px">Habits</div><div id="q-habits"></div>
+      <div class="q-row" style="margin-top:10px"><input id="q-new-name" placeholder="New habit" maxlength="40">
+        <select id="q-new-stat">${statOpts}</select>
+        <input id="q-new-xp" type="number" min="1" max="50" value="10" style="width:56px">
+        <select id="q-new-days"><option value="every day">Every day</option><option value="weekdays">Weekdays</option><option value="weekends">Weekends</option></select>
+        <button class="mini-btn" id="q-add-btn">＋ Add</button></div></div>`;
+    body.innerHTML = html;
+    const list = document.getElementById('q-habits');
+    (q.habits || []).filter(h => h.status !== 'archived').forEach(h => {
+      const row = document.createElement('div'); row.className = 'q-row';
+      const auto = h.kind === 'auto' ? ` · ticks itself${h.target != null ? ' · target ' + esc(h.target) : ''}` : '';
+      row.innerHTML = `<div style="flex:1;min-width:140px"><div class="habit-name">${esc(h.name)}</div>
+          <div class="q-detail">${esc(STAT_LABEL[h.stat] || h.stat)} · from week ${esc(h.start_week)}${auto}</div></div>
+        <input type="number" min="1" max="50" value="${esc(h.xp)}" style="width:56px" title="XP">
+        ${h.kind === 'auto' && h.target != null ? `<input type="number" value="${esc(h.target)}" style="width:72px" title="Target">` : ''}
+        <button class="mini-btn" data-act="save">Save</button>
+        <button class="mini-btn danger" data-act="archive">Archive</button>`;
+      const inputs = row.querySelectorAll('input');
+      row.querySelector('[data-act="save"]').onclick = async () => {
+        const payload = { name: h.name, xp: parseInt(inputs[0].value, 10) };
+        if (inputs[1]) payload.target = parseFloat(inputs[1].value);
+        if (await questPost('/quests/habit', payload)) openQuests();
+      };
+      row.querySelector('[data-act="archive"]').onclick = async () => {
+        if (confirm('Archive ' + h.name + '? Its history is kept.') && await questPost('/quests/habit', { name: h.name, archive: true })) openQuests();
+      };
+      list.appendChild(row);
+    });
+    document.getElementById('q-start-btn').onclick = async () => {
+      if (pg.started && !confirm('Restart the 66 days from this date?')) return;
+      if (await questPost('/quests/program', { action: 'start', start_date: document.getElementById('q-start').value })) { openQuests(); loadDashboard(); }
+    };
+    document.getElementById('q-pause-btn').onclick = async () => {
+      const d = await questPost('/quests/program', { action: 'pause', start: document.getElementById('q-p-start').value, end: document.getElementById('q-p-end').value });
+      if (d) { alert(d.message); openQuests(); loadDashboard(); }
+    };
+    const rb = document.getElementById('q-resume-btn');
+    if (rb) rb.onclick = async () => { const d = await questPost('/quests/program', { action: 'resume' }); if (d) { alert(d.message); openQuests(); loadDashboard(); } };
+    document.getElementById('q-hard').onchange = async (e) => { if (await questPost('/quests/program', { action: 'hard_mode', on: e.target.checked })) loadDashboard(); };
+    document.getElementById('q-add-btn').onclick = async () => {
+      const name = document.getElementById('q-new-name').value.trim();
+      if (!name) return;
+      const ok = await questPost('/quests/habit', { name, stat: document.getElementById('q-new-stat').value,
+        xp: parseInt(document.getElementById('q-new-xp').value, 10) || 10, days: document.getElementById('q-new-days').value });
+      if (ok) openQuests();
+    };
   }
 
   // ── Progress photos ──
