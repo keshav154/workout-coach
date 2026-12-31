@@ -240,7 +240,28 @@ def query_profile() -> str:
     )
 
 
+def query_habits_today() -> str:
+    """Today's habits (quests): what's done, open or missing data, XP, streak."""
+    import quests
+    return quests.format_today()
+
+
+def query_habit_stats() -> str:
+    import quests
+    return quests.format_stats()
+
+
 TOOLS = [
+    {"type": "function", "function": {
+        "name": "query_habits_today",
+        "description": "Today's habits (daily quests): which are done, open or waiting on data, their XP, the streak, level and program day. Call before telling the user what's left today or nudging about habits.",
+        "parameters": {"type": "object", "properties": {}},
+    }},
+    {"type": "function", "function": {
+        "name": "query_habit_stats",
+        "description": "Habit progress: level, total XP, streak, hard-mode shields, program day and the four stat scores (Strength, Fuel, Recovery, Discipline over 28 days).",
+        "parameters": {"type": "object", "properties": {}},
+    }},
     {"type": "function", "function": {
         "name": "query_today_workout",
         "description": "Authoritative check of TODAY's training: whether today's workout is already logged (and what was done) or still pending, plus the day's exercises with the user's last weights. Call this whenever the user asks what today's workout is, before assuming they haven't trained, or when acknowledging a completed session.",
@@ -311,6 +332,8 @@ TOOLS = [
 ]
 
 TOOL_IMPLS = {
+    "query_habits_today":      query_habits_today,
+    "query_habit_stats":       query_habit_stats,
     "query_today_workout":     query_today_workout,
     "lookup_food_macros":      lookup_food_macros,
     "query_workouts":          query_workouts,

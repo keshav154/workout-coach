@@ -329,6 +329,12 @@ def dashboard():
     entries = get_weight_entries(load_memory())
 
     habits = _habit_rows()
+    try:
+        import quests as _quests
+        quests_view = _quests.today_view()
+    except Exception:
+        log.exception("dashboard: quests failed")
+        quests_view = None
 
     # 7-day activity strip (Mon..today's week window ending today)
     from agent_core import is_rest_day as _is_rest
@@ -359,6 +365,7 @@ def dashboard():
                         "protein_target": targets["protein_target_g"],
                         "meals": nt["count"]},
         "habits":      habits,
+        "quests":      quests_view,
         "health":      dict(health_today(), active_burn=_active, active_source=_burn_src),
         "recovery":    recovery_summary(log=workout_log),
         "streak":      get_consecutive_workout_days(workout_log),
@@ -860,6 +867,74 @@ def habit_toggle():
     else:
         _col("habit_log").insert_one({"date": today_iso(), "name": name})
     return jsonify({"ok": True, "habits": _habit_rows()})
+
+
+# ── Daily quests (habits with XP, stats and the 66-day program) ──────────────
+@flask_app.route("/quests")
+@require_auth
+def quests_today():
+    import quests
+    v = quests.today_view()
+    v["habits"] = [{k: h[k] for k in ("name", "stat", "kind", "rule", "target", "xp",
+                                      "days", "start_week", "status")}
+                   for h in quests.all_habits()]
+    v["graduation"] = quests.graduation_summary()
+    return jsonify(v)
+
+
+@flask_app.route("/quests/stats")
+@require_auth
+def quests_stats():
+    import quests
+    return jsonify(quests.stats_view())
+
+
+@flask_app.route("/quest_toggle", methods=["POST"])
+@require_auth
+def quest_toggle():
+    import quests
+    body = request.json or {}
+    ok, res = quests.toggle(body.get("name") or "", body.get("date"))
+    if not ok:
+        return jsonify({"error": res}), 400
+    return jsonify({"ok": True, "quests": quests.today_view()})
+
+
+@flask_app.route("/quests/program", methods=["POST"])
+@require_auth
+def quests_program():
+    import quests
+    body = request.json or {}
+    action = body.get("action")
+    if action == "start":
+        ok, res = quests.start_program(body.get("start_date") or "today")
+    elif action == "pause":
+        ok, res = quests.add_pause(body.get("start") or "", body.get("end") or "")
+    elif action == "resume":
+        ok, res = quests.end_pause()
+    elif action == "hard_mode":
+        ok, res = quests.set_hard_mode(bool(body.get("on")))
+    else:
+        return jsonify({"error": "unknown action"}), 400
+    if not ok:
+        return jsonify({"error": res}), 400
+    return jsonify({"ok": True, "message": res, "quests": quests.today_view()})
+
+
+@flask_app.route("/quests/habit", methods=["POST"])
+@require_auth
+def quests_habit():
+    import quests
+    body = request.json or {}
+    name = (body.get("name") or "").strip()
+    if body.get("archive"):
+        ok, res = quests.archive_habit(name)
+    else:
+        ok, res = quests.save_habit(name, stat=body.get("stat"), xp=body.get("xp"),
+                                    target=body.get("target"), days=body.get("days"))
+    if not ok:
+        return jsonify({"error": res}), 400
+    return jsonify({"ok": True, "name": res})
 
 
 @flask_app.route("/measurements")

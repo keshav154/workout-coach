@@ -63,6 +63,15 @@ def build_daily_nudge() -> str | None:
     else:
         lines.append("A quick session today keeps you on track. Let's go!")
 
+    try:
+        import quests
+        qv = quests.today_view()
+        if qv["program"]["started"] and qv["program"]["day"] and not qv["paused"]:
+            lines.append(f"Habits: day {qv['program']['day']} of {qv['program']['length']}, "
+                         f"{len(qv['items'])} quests today, level {qv['level']['level']}.")
+    except Exception:
+        pass
+
     # Autonomous goal-risk check-in: surface any goal that's projected behind,
     # instead of waiting for the user to ask !goals.
     at_risk = _at_risk_goal_lines()
@@ -122,15 +131,15 @@ def build_evening_checkin() -> str | None:
         parts.append(f"💧 You're at {wt/1000:.1f}L of your {wgoal/1000:.1f}L water goal — "
                      f"get another glass or two in before bed.")
 
-    # Tracked habits still pending today
-    from agent_core import _col
-    habit_names = [d["_id"] for d in _col("habits").find()]
-    if habit_names:
-        done = {l.get("name") for l in _col("habit_log").find()
-                if l.get("date") == today_iso()}
-        pending = [h for h in habit_names if h not in done]
-        if pending:
-            parts.append("Habit check — still pending today: " + ", ".join(pending) + ".")
+    # Manual habits still open today (auto habits tick themselves from the
+    # logs above, and nothing is due while the habits are paused).
+    try:
+        import quests
+        pending = quests.pending_manual_names()
+    except Exception:
+        pending = []
+    if pending:
+        parts.append("Habit check — still pending today: " + ", ".join(pending) + ".")
 
     if len(parts) == 1 and totals["count"] > 0:
         return None  # nutrition logged, weight covered — nothing worth nagging about
@@ -341,8 +350,14 @@ def weekly_summary_data(week_offset: int = 0) -> dict:
         if in_week(c.get("date", "")):
             cardio_min += int(c.get("minutes") or 0)
     days_per_week = profile.get("days_per_week", 6)
+    try:
+        import quests
+        habit_week = quests.week_summary(week_start, min(week_end, now - timedelta(days=1))) or None
+    except Exception:
+        habit_week = None
     return {
         "name": profile.get("name", ""),
+        "habits": habit_week,
         "week_start": week_start.isoformat(),
         "week_end": week_end.isoformat(),
         "water_avg_ml": week_avg_ml(),
